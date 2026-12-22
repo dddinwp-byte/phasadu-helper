@@ -119,7 +119,6 @@
       .sort(dt === 'in' || dt === 'out' ? byAge : (a, b) => byAge(b, a));
   }
   const docRows = () => { const L = filteredLetters(); return L.length ? `<ul class="list reg">${L.map(letterItem).join('')}</ul>` : `<p class="empty">${dq ? 'ไม่พบงานที่ค้นหา' : filed().length ? 'ไม่มีงานในกลุ่มนี้' : 'ยังไม่มีงานในสารบรรณ ติ๊กงานที่ทำเสร็จในหน้างานที่ต้องทำ แล้วงานจะมาอยู่ที่นี่'}</p>`; };
-  const REGHEAD = '<div class="reghead" aria-hidden="true"><span>เลขรับ</span><span>เรื่อง</span></div>';
   function vDocs() {
     const now = new Date(), n = k => filed().filter(l => k === 'all' || last(l).kind === k).length;
     const has = db.letters.length + db.jobs.length + db.logs.length + db.reminders.length;
@@ -128,7 +127,7 @@
       ${old ? `<p class="note">${db.lastBackup ? 'ไม่ได้สำรองข้อมูลมาเกิน 7 วันแล้ว' : 'ยังไม่เคยสำรองข้อมูล'} <a href="#data">ไปสำรองข้อมูล</a></p>` : ''}
       <div class="segs filters" role="group" aria-label="กรองสถานะ">${[['in', 'อยู่กับเรา'], ['out', 'ส่งไปแล้ว'], ['close', 'ปิดแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button type="button" class="seg" data-act="let-tab" data-id="${k}" aria-pressed="${dt === k}"><b>${n(k)}</b>${t}</button>`).join('')}</div>
       <input class="filters" type="search" data-q="docs" value="${esc(dq)}" placeholder="ค้นหาเรื่อง เลขรับ เลขที่ หรือชื่อผู้รับ" aria-label="ค้นหางาน">
-      ${REGHEAD}<div id="rows">${docRows()}</div>`;
+      <div id="rows">${docRows()}</div>`;
   }
   const moveText = m => m.kind === 'in' ? (m.who ? `รับจาก ${m.who}` : 'ตั้งเรื่องเอง') : m.kind === 'out' ? `ส่งถึง ${m.who}${m.action ? ' ' + m.action : ''}` : 'ปิดงาน';
   const entry = (act, id, l, title, at, tag, text) => `<button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="${act}" data-id="${esc(id)}" data-job="${esc(l.id)}">${title ? `<strong>${esc(title)}</strong>` : ''}<span class="mute"><time>${C.fmtAt(at)}</time>${tag ? ' · ' + esc(tag) : ''}</span>${text ? `<span class="pre">${esc(text)}</span>` : ''}</button>`;
