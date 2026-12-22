@@ -92,8 +92,8 @@
   const tick = (act, id, label, on) => `<label class="tick"><input type="checkbox" data-act="${act}" data-id="${esc(id)}" aria-label="${esc(label)}"${on ? ' checked' : ''}></label>`;
   // แถวงานบอกแค่เรื่องกับชื่อคนที่ส่งมา วันเวลาอยู่ในหน้างาน ปุ่ม "วันนี้" เลือกงานมาทำวันนี้ วันอื่นกำหนดได้ที่ "แก้ไขข้อมูลงาน"
   const planned = l => !!l.doOn && l.doOn <= today(), later = {}; // later: วันเดิมในอนาคต เผื่อกดเลือกแล้วเปลี่ยนใจ
-  const fixText = m => !m.fix ? '' : /^แก้/.test(m.fix) ? m.fix : 'แก้ไข ' + m.fix; // สิ่งที่ต้องแก้ จดไว้ตอนรับงานกลับ
-  const todoItem = l => `<li>${tick('todo-done', l.id, 'ทำเสร็จ: ' + titleOf(l))}<div class="grow">${docLink(l.id)}${urgent(l)}${last(l).fix ? ` <span class="fix">${esc(fixText(last(l)))}</span>` : ''}${last(l).who ? ` <span class="mute">${esc(last(l).who)}</span>` : ''}</div><button type="button" class="link pick" data-act="todo-today" data-id="${esc(l.id)}" aria-pressed="${planned(l)}" aria-label="${esc('ทำวันนี้: ' + titleOf(l))}"><span>วันนี้</span></button></li>`;
+  const fixText = m => !m.fix ? '' : /^แก้/.test(m.fix) ? m.fix : 'แก้ไข ' + m.fix; // สิ่งที่ต้องแก้ จดไว้ตอนรับงานกลับ แถวงานบอกแค่ว่ามีแก้ไข รายละเอียดอยู่ในเส้นเวลา
+  const todoItem = l => `<li>${tick('todo-done', l.id, 'ทำเสร็จ: ' + titleOf(l))}<div class="grow">${docLink(l.id)}${urgent(l)}${last(l).fix ? ' <span class="fix">แก้ไข</span>' : ''}${last(l).who ? ` <span class="mute">${esc(last(l).who)}</span>` : ''}</div><button type="button" class="link pick" data-act="todo-today" data-id="${esc(l.id)}" aria-pressed="${planned(l)}" aria-label="${esc('ทำวันนี้: ' + titleOf(l))}"><span>วันนี้</span></button></li>`;
   const comingItem = r => `<li><button type="button" class="ev grow" title="แตะเพื่อแก้ไข" data-act="soon-edit" data-id="${esc(r.id)}">${esc(r.title)} <span class="mute">${esc([r.who, r.note].filter(Boolean).join(' · '))}</span></button>${btn('soon-got', r.id, 'รับงาน')}</li>`;
   function vTodo() {
     const d0 = today(), [, list, at] = TODO[tk], G = C.byDay(list(), at);
