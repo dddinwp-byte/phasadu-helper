@@ -26,4 +26,4 @@
 
     node --test
 
-ฟอนต์ Sarabun และ Trirong ใช้ภายใต้ SIL Open Font License (ดู `fonts/OFL.txt`)
+ฟอนต์ Sarabun ใช้ภายใต้ SIL Open Font License (ดู `fonts/OFL.txt`)
