@@ -136,13 +136,12 @@
   const entry = (act, id, l, title, at, tag, text) => `<button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="${act}" data-id="${esc(id)}" data-job="${esc(l.id)}">${title ? `<strong>${esc(title)}</strong>` : ''}<span class="mute"><time>${C.fmtAt(at)}</time>${tag ? ' · ' + esc(tag) : ''}</span>${text ? `<span class="pre">${esc(text)}</span>` : ''}</button>`;
   const vTimeline = l => `<h2>เส้นเวลา</h2><div class="sides" aria-hidden="true"><span>เรา</span><span>ผู้อื่น</span></div>
       <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}"><span class="dot" aria-hidden="true">${i + 1}</span>${entry('move-edit', m.id, l, moveText(m), m.at, stepLogs(l, m.id).length ? `จดไว้ ${stepLogs(l, m.id).length}` : '', m.note)}</li>`).join('')}${last(l).kind === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>`;
-  // สิ่งที่จดไว้ไม่ขึ้นเส้นเวลา เก็บพับไว้ กดดูเมื่ออยากดู
+  // ช่องจดและสิ่งที่จดไว้พับรวมกัน แตะหัวข้อเพื่อเปิด ไม่ขึ้นเส้นเวลา
   let notesFor = '';
   function vNotes(l) {
-    const L = sortLogs(live('logs').filter(x => x.docId === l.id)), open = notesFor === l.id;
-    if (!L.length) return '';
-    return `<p class="under"><button type="button" data-act="notes" data-id="${esc(l.id)}" aria-expanded="${open}">${open ? 'ซ่อนที่จดไว้' : `ดูที่จดไว้ (${L.length})`}</button></p>
-      ${open ? `<ul class="list notes">${L.map(x => `<li>${entry('log-edit', x.id, l, '', x.at, ['ทั่วไป', 'อัตโนมัติ'].includes(x.type) ? '' : x.type, x.text)}</li>`).join('')}</ul>` : ''}`;
+    const L = sortLogs(live('logs').filter(x => x.docId === l.id));
+    return `<details id="jot"${notesFor === l.id ? ' open' : ''}><summary><h2><span>จดบันทึกของงานนี้${L.length ? ` (${L.length})` : ''}<i aria-hidden="true"></i></span></h2></summary>${quick(l.id)}
+      ${L.length ? `<ul class="list notes">${L.map(x => `<li>${entry('log-edit', x.id, l, '', x.at, ['ทั่วไป', 'อัตโนมัติ'].includes(x.type) ? '' : x.type, x.text)}</li>`).join('')}</ul>` : ''}</details>`;
   }
   function vDoc(id) {
     const l = letter(id);
@@ -155,7 +154,7 @@
       <div class="sheet${info.length ? '' : ' one'}">${info.length ? `<dl>${info.map(([a, b]) => `<dt>${a}</dt><dd class="pre">${esc(b)}</dd>`).join('')}</dl>` : ''}${stamp}</div>
       <div class="now"><div class="row">${l.draft ? btn('todo-done', id, 'ทำเสร็จ ลงสารบรรณ', 'pri') : k === 'in' ? (l.done ? btn('let-redo', id, 'กลับไปทำต่อ') : '') + btn('let-send', id, 'เสนอ / ส่ง', 'pri') + btn('let-close', id, 'ปิดงาน') : k === 'out' ? btn('let-send', id, 'ส่งต่อ') + btn('let-recv', id, 'รับกลับ', 'pri') + btn('let-close', id, 'ปิดงาน') : btn('let-recv', id, 'เปิดงานอีกครั้ง', '')}</div></div>
       ${vTimeline(l)}
-      <h2>จดบันทึกของงานนี้</h2>${quick(id)}${vNotes(l)}
+      ${vNotes(l)}
       <h2>เตือนความจำ</h2>${rem.length ? `<ul class="list">${rem.map(x => remItem(x)).join('')}</ul>` : '<p class="empty">ยังไม่มีวันครบกำหนดของงานนี้</p>'}<p class="under">${btn('rem-doc', id, 'เพิ่มเตือนความจำ', '')}</p>`;
   }
   const people = () => db.people.slice().sort((a, b) => (a.order || 0) - (b.order || 0) || a.id.localeCompare(b.id));
@@ -279,7 +278,7 @@
     if (id && !page && !WAIT[st.status]) { const l = letter(id); if (l && (l.done || last(l).kind !== 'in')) from = 'docs'; } // เปิดลิงก์ของงานตรงๆ ให้แท็บและปุ่มย้อนกลับเป็นรายการที่มีงานนั้น
     const tab = id ? from : name;
     const f = document.activeElement?.closest?.('#view [data-act]'), sel = f && `[data-act="${f.dataset.act}"][data-id="${CSS.escape(f.dataset.id || '')}"]`;
-    keep(); if (!WAIT[st.status]) page = id || name;
+    keep(); if (!WAIT[st.status] && page !== (id || name)) { page = id || name; notesFor = drafts[page]?.['quick.text'] ? id : ''; } // เข้าหน้างานใหม่ให้พับไว้ เว้นแต่มีข้อความพิมพ์ค้าง
     const body = WAIT[st.status] ? `<p class="empty">${WAIT[st.status]}</p>` : id ? vDoc(id) : V[name]();
     $('#view').innerHTML = `<div class="solo">${body}</div>`;
     for (const e of fields()) { const v = drafts[page]?.[fkey(e)]; if (v) { e.value = v; if (e.selectedIndex === -1) e.selectedIndex = 0; } }
@@ -485,7 +484,6 @@
     'let-send': id => moveForm(id, 'out'), 'let-recv': id => moveForm(id, 'in'), 'let-close': id => moveForm(id, 'close'),
     'todo-tab': id => { tk = id; render(); }, 'todo-done': id => doneForm(id), 'todo-day': id => dayForm(id),
     'soon-new': () => comingForm(), 'soon-edit': id => comingForm(find('reminders', id)), 'soon-got': id => letterForm(null, id),
-    notes: id => { notesFor = notesFor === id ? '' : id; render(); },
     'let-redo': id => { const l = letter(id); if (!l) return gone(); l.done = false; if (l.moves.length === 1) l.draft = true; commit('กลับไปอยู่ในหน้างานแล้ว'); }, // เพิ่งรับครั้งแรก ถอยออกจากสารบรรณด้วย
     'let-tab': id => { dt = id; render(); },
     'move-edit': (id, el) => moveForm(el.dataset.job, '', id),
@@ -546,6 +544,7 @@
     retry: () => store.retry(),
     restore: () => $('#file').click(),
   };
+  document.addEventListener('toggle', e => { if (e.target.id === 'jot' && e.target.isConnected) notesFor = e.target.open ? page : ''; }, true);
   document.addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true); // ช่องที่กรอกผิดอยู่ในส่วนที่พับ ต้องเปิดให้เห็น
   document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) acts[b.dataset.act](b.dataset.id, b); });
   document.addEventListener('submit', e => {
