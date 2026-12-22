@@ -1,0 +1,99 @@
+// ตรรกะล้วน ไม่ยุ่งกับหน้าจอ ใช้ได้ทั้งในเบราว์เซอร์และใน node (สำหรับทดสอบ)
+(function (root) {
+  'use strict';
+  const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  const DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+  const pad = n => String(n).padStart(2, '0');
+
+  // วันที่เก็บเป็น 'YYYY-MM-DD' และเวลาเป็น 'HH:mm' ตามเวลาเครื่อง (ค.ศ.) แสดงผลเป็น พ.ศ.
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
+  const addMonths = (s, n, day) => {
+    const d = parse(s), want = day || d.getDate();
+    const last = new Date(d.getFullYear(), d.getMonth() + n + 1, 0).getDate();
+    return ymd(new Date(d.getFullYear(), d.getMonth() + n, Math.min(want, last)));
+  };
+  const utc = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
+  const fmtDate = s => { const d = parse(s); return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear() + 543}`; };
+  const fmtDue = r => fmtDate(r.date) + (r.time ? ` ${r.time} น.` : '');
+  const fmtAt = at => `${fmtDate(at.slice(0, 10))} ${at.slice(11, 16)} น.`;
+
+  function bucket(r, now) {
+    const n = daysBetween(ymd(now), r.date);
+    if (n < 0 || (n === 0 && r.time && r.time < hm(now))) return 'overdue';
+    if (n === 0) return 'today';
+    // "เตือนล่วงหน้า" ที่ตั้งไว้ยาวกว่า 7 วัน ทำให้รายการขึ้นมาก่อน
+    return n <= Math.max(7, r.lead || 0) ? 'soon' : 'later';
+  }
+  function countdown(r, now) {
+    const n = daysBetween(ymd(now), r.date);
+    if (n < 0) return `เลยมา ${-n} วัน`;
+    if (n === 0) return bucket(r, now) === 'overdue' ? 'เลยเวลาแล้ว' : 'วันนี้';
+    return n === 1 ? 'พรุ่งนี้' : `อีก ${n} วัน`;
+  }
+  const nextDue = r => addMonths(r.date, r.repeat === 'yearly' ? 12 : 1, r.day);
+  const byDue = (a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99'));
+
+  const icsText = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  function fold(line) { // RFC 5545: บรรทัดละไม่เกิน 75 ไบต์
+    let out = '', size = 0;
+    for (const ch of line) {
+      const b = new TextEncoder().encode(ch).length;
+      if (size + b > 73) { out += '\r\n '; size = 1; }
+      out += ch; size += b;
+    }
+    return out;
+  }
+  function makeICS(list, jobName, now) {
+    const c = s => s.replace(/[-:]/g, '');
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//phasadu-helper//TH', 'CALSCALE:GREGORIAN'];
+    for (const r of list) {
+      const job = jobName(r);
+      L.push('BEGIN:VEVENT', `UID:${r.id}@phasadu-helper`, `DTSTAMP:${c(now.toISOString().slice(0, 19))}Z`);
+      if (r.time) L.push(`DTSTART:${c(r.date)}T${c(r.time)}00`, 'DURATION:PT30M');
+      else L.push(`DTSTART;VALUE=DATE:${c(r.date)}`, `DTEND;VALUE=DATE:${c(addDays(r.date, 1))}`);
+      if (r.repeat) L.push(`RRULE:FREQ=${r.repeat.toUpperCase()}`);
+      L.push(`SUMMARY:${icsText(r.title)}`);
+      if (job) L.push(`DESCRIPTION:${icsText('งาน: ' + job)}`);
+      // งานทั้งวันเริ่มเที่ยงคืน จึงเลื่อนเสียงเตือนมาเป็น 08:30 น.
+      const alarms = [r.time ? '-PT30M' : 'PT8H30M'];
+      if (r.lead) alarms.push(r.time ? `-P${r.lead}D` : `-PT${r.lead * 24 - 9}H30M`);
+      for (const t of alarms) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(r.title)}`, `TRIGGER:${t}`, 'END:VALARM');
+      L.push('END:VEVENT');
+    }
+    L.push('END:VCALENDAR');
+    return L.map(fold).join('\r\n') + '\r\n';
+  }
+
+  function makeCSV(rows) {
+    const cell = v => {
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // กัน Excel ตีความข้อความเป็นสูตร
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
+  }
+
+  const empty = () => ({ version: 1, jobs: [], logs: [], reminders: [], lastBackup: null });
+  function checkBackup(x) {
+    const str = v => typeof v === 'string';
+    const id = v => str(v) && /^[\w-]+$/.test(v);
+    const date = v => str(v) && /^\d{4}-\d\d-\d\d$/.test(v);
+    const link = v => v == null || v === '' || id(v);
+    const ok = x && x.version === 1 && [x.jobs, x.logs, x.reminders].every(Array.isArray) &&
+      x.jobs.every(j => j && id(j.id) && str(j.name) && Array.isArray(j.checklist) && j.checklist.every(c => c && id(c.id) && str(c.text))) &&
+      x.logs.every(l => l && id(l.id) && link(l.jobId) && str(l.text) && str(l.at) && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(l.at)) &&
+      x.reminders.every(r => r && id(r.id) && link(r.jobId) && str(r.title) && date(r.date) &&
+        (!r.time || /^\d\d:\d\d$/.test(r.time)) && ['', 'monthly', 'yearly'].includes(r.repeat || '') &&
+        (r.lead == null || Number.isInteger(r.lead)));
+    if (!ok) throw new Error('ไฟล์นี้ไม่ใช่ไฟล์สำรองของแอป หรือไฟล์เสียหาย');
+    return Object.assign(empty(), x);
+  }
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const api = { ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
+})(this);
