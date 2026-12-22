@@ -31,7 +31,7 @@ button.link{border:0;background:none;color:var(--mute);padding:6px 8px}
 .danger{color:var(--red)!important}
 :focus-visible{outline:2px solid var(--stamp);outline-offset:2px}main:focus-visible,h1:focus-visible{outline:0}
 /* รายการเป็นแผ่นเดียว คั่นด้วยเส้นบาง */
-.list,.sheet,.note{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shade)}
+.list,.note{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shade)}
 .list{list-style:none;margin:0;padding:0 14px}
 .list>li{display:flex;gap:12px;align-items:flex-start;padding:12px 0}.list>li+li{border-top:1px solid var(--line)}
 .grow{flex:1;min-width:0}.mute{color:var(--mute);font-size:.95rem}.pre{white-space:pre-wrap}
@@ -77,11 +77,12 @@ dialog::backdrop{background:#10141b99}dialog form{display:grid;gap:14px}dialog h
 .lbl,.shut{display:block;font-size:.85rem;color:var(--mute)}.shut{font-size:.95rem}
 .overdue>a{color:var(--red)}.soon>a{color:var(--amb)}
 /* หน้างาน */
-.sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:center;margin-bottom:22px;padding:24px}
-.sheet dl{align-content:center}
+.sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:center;margin-bottom:26px}.sheet.one{grid-template-columns:minmax(0,1fr)}
+.sheet>dl{align-content:center;justify-content:center;grid-template-columns:auto minmax(0,max-content)}
 .stamp{justify-self:center;width:min(270px,100%);border:3px double var(--stamp);border-radius:8px;color:var(--stamp);padding:10px 16px;transform:rotate(-1.2deg)}
 .stamp b{display:block;text-align:center;font:400 1.05rem/1.5 var(--font)}.stamp dt{color:inherit}.stamp dd{border-bottom:1px dotted;text-align:center}
-.now{display:grid;gap:8px;text-align:center}.now .row{justify-content:center}.now .row button{min-width:150px}
+/* แถวเดียว ปุ่มหลักอยู่กลาง ที่เหลือเป็นตัวหนังสือ */
+.now .row{flex-wrap:nowrap;justify-content:center;gap:6px}.now button{flex:1 1 0;max-width:120px;padding-inline:4px;white-space:nowrap}.now button:only-child{flex:none;max-width:none;padding-inline:22px}
 /* เส้นเวลา: ซ้ายอยู่กับเรา ขวาอยู่กับผู้อื่น */
 .sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));text-align:center;color:var(--mute)}
 .tl{list-style:none;margin:0;padding:8px 0 0;position:relative}
@@ -100,7 +101,7 @@ button.ev{border:0;background:none;padding:3px 10px;margin:0 -8px;min-height:44p
 main{padding:26px 16px 64px}.brand{font-size:1.25rem}
 .reg>li,.reg>li+li{grid-template-columns:90px minmax(0,1fr)}
 .seg{font-size:.92rem}.seg b{font-size:1.3rem}
-.sheet{grid-template-columns:minmax(0,1fr);padding:20px 16px}.sheet .stamp{order:-1}
+.sheet{grid-template-columns:minmax(0,1fr)}.sheet .stamp{order:-1}
 .sides{display:none}.tl::before{left:15px}.tl>li{grid-template-columns:32px minmax(0,1fr)}.tl .dot{grid-column:1}
 .tl>li>.ev,.tl>.in>.ev,.tl>.close>.ev,.tl>.nowli>.ev{grid-column:2;grid-row:1;text-align:left;justify-self:stretch;padding:3px 8px}
 }
