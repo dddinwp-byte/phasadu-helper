@@ -45,3 +45,11 @@ test('เปิดโดยไม่มีสิทธิ์: ไม่ให้
   const a = await open({ client: () => ({ use: async () => null }) });
   assert.equal(a.state.status, 'off'); assert.equal(await a.store.save({ jobs: [], logs: [], reminders: [] }), false);
 });
+test('ถังขยะและวันหยุดซิงก์ และกู้คืนแล้วเครื่องอื่นเห็นว่าไม่ถูกลบ', async () => {
+  const S = server(), a = await open(S), b = await open(S);
+  a.db.logs.push({ ...log('l', 'จด'), deletedAt: '2026-12-22T03:00:00.000Z' }); a.db.holidays.push({ id: '2027-01-01', name: 'ปีใหม่' });
+  await a.store.save(a.db); await wait(30);
+  assert.ok(b.db.logs[0].deletedAt); assert.equal(b.db.holidays[0].name, 'ปีใหม่');
+  b.db.logs[0].deletedAt = null; b.db.holidays = []; await b.store.save(b.db); await wait(30);
+  assert.equal(a.db.logs[0].deletedAt, null); assert.equal(a.db.holidays.length, 0);
+});

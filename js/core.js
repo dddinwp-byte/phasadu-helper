@@ -17,6 +17,20 @@
   };
   const utc = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
+  // วันทำการ: ไม่ใช่เสาร์-อาทิตย์ และไม่อยู่ในรายการวันหยุดที่ผู้ใช้ใส่ (Map ของ วันที่ → ชื่อวันหยุด)
+  const isWorkday = (s, hol) => { const d = parse(s).getDay(); return d !== 0 && d !== 6 && !hol.has(s); };
+  function addWorkdays(s, n, hol) { // วันถัดจากวันตั้งต้นที่เป็นวันทำการ นับเป็นวันที่ 1
+    const step = n < 0 ? -1 : 1;
+    for (let left = Math.abs(n); left > 0;) { s = addDays(s, step); if (isWorkday(s, hol)) left--; }
+    return s;
+  }
+  function workdaysBetween(a, b, hol) { let n = 0; while (a < b) { a = addDays(a, 1); if (isWorkday(a, hol)) n++; } return n; }
+  const nextWorkday = (s, hol) => { while (!isWorkday(s, hol)) s = addDays(s, 1); return s; };
+  // เฉพาะวันที่ตรงกันทุกปี ไม่รวมวันพระใหญ่ วันพืชมงคล และวันหยุดชดเชย
+  const FIXED = [['01-01', 'วันขึ้นปีใหม่'], ['04-06', 'วันจักรี'], ['04-13', 'วันสงกรานต์'], ['04-14', 'วันสงกรานต์'], ['04-15', 'วันสงกรานต์'], ['05-04', 'วันฉัตรมงคล'],
+    ['06-03', 'วันเฉลิมพระชนมพรรษาพระบรมราชินี'], ['07-28', 'วันเฉลิมพระชนมพรรษา ร.10'], ['08-12', 'วันแม่แห่งชาติ'], ['10-13', 'วันนวมินทรมหาราช'],
+    ['10-23', 'วันปิยมหาราช'], ['12-05', 'วันพ่อแห่งชาติ'], ['12-10', 'วันรัฐธรรมนูญ'], ['12-31', 'วันสิ้นปี']];
+  const fixedHolidays = year => FIXED.map(([d, name]) => ({ id: `${year}-${d}`, name }));
   const fmtDate = s => { const d = parse(s); return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear() + 543}`; };
   const fmtDue = r => fmtDate(r.date) + (r.time ? ` ${r.time} น.` : '');
   const fmtAt = at => `${fmtDate(at.slice(0, 10))} ${at.slice(11, 16)} น.`;
@@ -77,7 +91,7 @@
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
 
-  const empty = () => ({ version: 1, jobs: [], logs: [], reminders: [], lastBackup: null });
+  const empty = () => ({ version: 1, jobs: [], logs: [], reminders: [], holidays: [], lastBackup: null });
   function checkBackup(x) {
     const str = v => typeof v === 'string';
     const id = v => str(v) && /^[\w-]+$/.test(v);
@@ -85,16 +99,18 @@
     const made = v => v == null || (str(v) && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v));
     const link = v => v == null || v === '' || id(v);
     const ok = x && x.version === 1 && [x.jobs, x.logs, x.reminders].every(Array.isArray) &&
-      x.jobs.every(j => j && id(j.id) && str(j.createdAt) && made(j.createdAt) && str(j.name) && Array.isArray(j.checklist) && j.checklist.every(c => c && id(c.id) && str(c.text))) &&
+      (x.holidays == null || (Array.isArray(x.holidays) && x.holidays.every(h => h && date(h.id) && str(h.name)))) &&
+      [...x.jobs, ...x.logs, ...x.reminders].every(i => i && made(i.deletedAt)) &&
+      x.jobs.every(j => j && id(j.id) && str(j.createdAt) && made(j.createdAt) && str(j.name) && Array.isArray(j.checklist) && j.checklist.every(c => c && id(c.id) && str(c.text) && made(c.deletedAt))) &&
       x.logs.every(l => l && id(l.id) && made(l.createdAt) && link(l.jobId) && str(l.text) && str(l.at) && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(l.at)) &&
       x.reminders.every(r => r && id(r.id) && link(r.jobId) && str(r.title) && date(r.date) &&
         (!r.time || /^\d\d:\d\d$/.test(r.time)) && ['', 'monthly', 'yearly'].includes(r.repeat || '') &&
         (r.lead == null || Number.isInteger(r.lead)));
     if (!ok) throw new Error('ไฟล์นี้ไม่ใช่ไฟล์สำรองของแอป หรือไฟล์เสียหาย');
-    return Object.assign(empty(), x);
+    return Object.assign(empty(), x, { holidays: x.holidays || [] });
   }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const api = { ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
+  const api = { isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(this);

@@ -47,3 +47,19 @@ test('ไฟล์สำรอง: ผ่านเมื่อถูกต้อ
   assert.throws(() => C.checkBackup({ ...C.empty(), reminders: [{ id: 'x', title: 't', date: 'พรุ่งนี้' }] }));
   assert.throws(() => C.checkBackup({ ...C.empty(), logs: [{ id: '"><img>', text: 't', at: '2026-12-22T09:00' }] }));
 });
+test('วันทำการ: ข้ามเสาร์-อาทิตย์และวันหยุด', () => {
+  const none = new Map(), hol = new Map([['2026-12-31', 'สิ้นปี'], ['2027-01-01', 'ปีใหม่']]);
+  assert.equal(C.addWorkdays('2026-12-25', 1, none), '2026-12-28'); // ศุกร์ → จันทร์
+  assert.equal(C.addWorkdays('2026-12-26', 1, none), '2026-12-28'); // เริ่มวันเสาร์
+  assert.equal(C.addWorkdays('2026-12-30', 1, hol), '2027-01-04');
+  assert.equal(C.addWorkdays('2027-01-04', -1, hol), '2026-12-30');
+  assert.equal(C.addWorkdays('2026-12-26', 0, hol), '2026-12-26');
+  assert.equal(C.workdaysBetween('2026-12-30', '2027-01-04', hol), 1);
+  assert.equal(C.nextWorkday('2026-12-31', hol), '2027-01-04');
+  assert.equal(C.fixedHolidays(2027).length, 14);
+});
+test('ไฟล์สำรองรุ่นเก่าที่ไม่มีวันหยุดยังกู้คืนได้', () => {
+  const { holidays, ...old } = C.empty();
+  assert.deepEqual(C.checkBackup(old).holidays, []);
+  assert.throws(() => C.checkBackup({ ...C.empty(), holidays: [{ id: 'x', name: 'y' }] }));
+});

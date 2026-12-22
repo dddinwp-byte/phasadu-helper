@@ -12,8 +12,16 @@
   const online = !!(window.claude && window.claude.use);
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const nowAt = () => { const d = new Date(); return `${C.ymd(d)}T${C.hm(d)}`; };
-  const job = id => db.jobs.find(j => j.id === id);
-  const find = (k, id) => db[k].find(x => x.id === id);
+  // ของในถังขยะยังอยู่ใน db แต่มี deletedAt ส่วนของที่อยู่ในงานที่ถูกลบจะซ่อนตามงานนั้น
+  const live = k => {
+    const dead = new Set(k === 'jobs' ? [] : db.jobs.filter(j => j.deletedAt).map(j => j.id));
+    return db[k].filter(x => !x.deletedAt && !dead.has(x.jobId));
+  };
+  const find = (k, id) => live(k).find(x => x.id === id);
+  const job = id => find('jobs', id);
+  const docs = j => j.checklist.filter(c => !c.deletedAt);
+  const holidays = () => new Map(db.holidays.map(h => [h.id, h.name]));
+  const trash = x => { x.deletedAt = new Date().toISOString(); };
   let timer;
   function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => t.classList.remove('on'), 4000); }
   function addLog(jobId, text, type = 'อัตโนมัติ', at = nowAt()) {
@@ -30,13 +38,17 @@
 
   // ---------- ชิ้นส่วนหน้าจอ ----------
   const opts = (list, sel) => list.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${v === (sel || '') ? ' selected' : ''}>${esc(t)}</option>`; }).join('');
-  const jobOpts = sel => opts([['', 'ไม่ผูกกับงาน'], ...db.jobs.filter(j => j.status !== 'เสร็จแล้ว' || j.id === sel).map(j => [j.id, j.name])], sel);
+  const jobOpts = sel => opts([['', 'ไม่ผูกกับงาน'], ...live('jobs').filter(j => j.status !== 'เสร็จแล้ว' || j.id === sel).map(j => [j.id, j.name])], sel);
   const jobLink = id => { const j = job(id); return j ? `<a href="#job-${esc(j.id)}">${esc(j.name)}</a>` : ''; };
   const btn = (act, id, text, cls = 'link') => `<button type="button" class="${cls}" data-act="${act}" data-id="${esc(id || '')}">${text}</button>`;
 
+  function workLeft(r, now) {
+    const today = C.ymd(now), n = C.daysBetween(today, r.date);
+    return !r.doneAt && n > 1 && n <= 366 ? `เหลือ ${C.workdaysBetween(today, r.date, holidays())} วันทำการ` : '';
+  }
   function remItem(r, showJob) {
     const now = new Date(), b = C.bucket(r, now);
-    const extra = [C.fmtDue(r), r.repeat === 'monthly' ? 'ซ้ำทุกเดือน' : r.repeat === 'yearly' ? 'ซ้ำทุกปี' : ''].filter(Boolean).join(' · ');
+    const extra = [C.fmtDue(r), r.repeat === 'monthly' ? 'ซ้ำทุกเดือน' : r.repeat === 'yearly' ? 'ซ้ำทุกปี' : '', workLeft(r, now)].filter(Boolean).join(' · ');
     return `<li><input type="checkbox" data-act="rem-done" data-id="${esc(r.id)}" aria-label="ทำแล้ว: ${esc(r.title)}"${r.doneAt ? ' checked' : ''}>
       <div class="grow"><div class="${r.doneAt ? 'done' : ''}">${esc(r.title)}</div><div class="mute">${extra}${showJob && job(r.jobId) ? ' · ' + jobLink(r.jobId) : ''}</div></div>
       ${r.doneAt ? '' : `<span class="when ${b}">${C.countdown(r, now)}</span>`}<div class="row acts">${btn('rem-edit', r.id, 'แก้ไข')}</div></li>`;
@@ -52,8 +64,8 @@
 
   // ---------- หน้าต่างๆ ----------
   function vToday() {
-    const now = new Date(), open = db.reminders.filter(r => !r.doneAt).sort(C.byDue);
-    const waiting = db.jobs.filter(j => j.status === 'รอผู้อื่น');
+    const now = new Date(), open = live('reminders').filter(r => !r.doneAt).sort(C.byDue);
+    const waiting = live('jobs').filter(j => j.status === 'รอผู้อื่น');
     const has = db.jobs.length + db.logs.length + db.reminders.length;
     const old = !online && has && (!db.lastBackup || Date.now() - new Date(db.lastBackup) > 7 * 864e5);
     return `<div class="head"><div><h1>${C.fmtDate(C.ymd(now))}</h1></div>${btn('rem-new', '', 'เพิ่มเตือนความจำ', 'pri')}</div>
@@ -65,13 +77,13 @@
   let jq = '', lq = '', lt = '';
   function jobRows() {
     const q = jq.toLowerCase();
-    const L = db.jobs.filter(j => [j.name, j.docNo, j.vendor, j.note].join(' ').toLowerCase().includes(q))
+    const L = live('jobs').filter(j => [j.name, j.docNo, j.vendor, j.note].join(' ').toLowerCase().includes(q))
       .sort((a, b) => (a.status === 'เสร็จแล้ว') - (b.status === 'เสร็จแล้ว') || b.createdAt.localeCompare(a.createdAt));
-    if (!L.length) return `<p class="empty">${db.jobs.length ? 'ไม่พบงานที่ค้นหา' : 'ยังไม่มีงาน เริ่มจากกด "เพิ่มงาน"'}</p>`;
+    if (!L.length) return `<p class="empty">${live('jobs').length ? 'ไม่พบงานที่ค้นหา' : 'ยังไม่มีงาน เริ่มจากกด "เพิ่มงาน"'}</p>`;
     return `<ul class="list">${L.map(j => {
-      const n = db.reminders.filter(r => r.jobId === j.id && !r.doneAt).sort(C.byDue)[0];
-      const d = j.checklist.filter(c => c.doneAt).length;
-      return `<li><div class="grow">${jobLink(j.id)}<div class="mute">${[j.docNo, j.vendor, j.checklist.length ? `เอกสาร ${d}/${j.checklist.length}` : ''].filter(Boolean).map(esc).join(' · ')}</div>
+      const n = live('reminders').filter(r => r.jobId === j.id && !r.doneAt).sort(C.byDue)[0];
+      const all = docs(j), d = all.filter(c => c.doneAt).length;
+      return `<li><div class="grow">${jobLink(j.id)}<div class="mute">${[j.docNo, j.vendor, all.length ? `เอกสาร ${d}/${all.length}` : ''].filter(Boolean).map(esc).join(' · ')}</div>
         ${n ? `<div class="mute">${esc(n.title)} <span class="when ${C.bucket(n, new Date())}">${C.countdown(n, new Date())}</span></div>` : ''}</div><span class="tag">${esc(j.status)}</span></li>`;
     }).join('')}</ul>`;
   }
@@ -81,27 +93,58 @@
   function vJob(id) {
     const j = job(id);
     if (!j) return '<h1>ไม่พบงานนี้</h1><p><a href="#jobs">กลับไปหน้างาน</a></p>';
-    const rem = db.reminders.filter(r => r.jobId === id).sort((a, b) => !!a.doneAt - !!b.doneAt || C.byDue(a, b));
-    const logs = sortLogs(db.logs.filter(l => l.jobId === id));
+    const rem = live('reminders').filter(r => r.jobId === id).sort((a, b) => !!a.doneAt - !!b.doneAt || C.byDue(a, b));
+    const logs = sortLogs(live('logs').filter(l => l.jobId === id));
     const info = [['สถานะ', j.status + (j.status === 'รอผู้อื่น' && j.waiting ? ` (${j.waiting})` : '')], ['เลขที่หนังสือ', j.docNo], ['วิธี', j.method], ['วงเงิน', j.budget ? Number(j.budget).toLocaleString('th-TH') + ' บาท' : ''], ['ผู้ขาย/ผู้รับจ้าง', j.vendor], ['ติดต่อ', j.contact], ['หมายเหตุ', j.note]].filter(x => x[1]);
     return `<p class="mute"><a href="#jobs">งานทั้งหมด</a></p><div class="head"><h1>${esc(j.name)}</h1><div class="row">${btn('job-edit', id, 'แก้ไขงาน', '')}${online ? '' : btn('print', '', 'พิมพ์', '')}</div></div>
       <dl>${info.map(([k, v]) => `<dt>${k}</dt><dd class="pre">${esc(v)}</dd>`).join('')}</dl>
       <div class="head" style="margin:28px 0 8px"><h2 style="margin:0">เตือนความจำ</h2>${btn('rem-new', id, 'เพิ่ม', '')}</div>
       ${rem.length ? `<ul class="list">${rem.map(r => remItem(r)).join('')}</ul>` : '<p class="empty">ยังไม่มีวันครบกำหนดของงานนี้</p>'}
       <h2>รายการเอกสาร</h2>
-      ${j.checklist.length ? `<ul class="list">${j.checklist.map(c => `<li><input type="checkbox" data-act="chk" data-id="${esc(c.id)}" data-job="${esc(id)}" aria-label="${esc(c.text)}"${c.doneAt ? ' checked' : ''}><div class="grow"><span class="${c.doneAt ? 'done' : ''}">${esc(c.text)}</span>${c.doneAt ? `<div class="mute">${C.fmtAt(c.doneAt)}</div>` : ''}</div><button type="button" class="link" data-act="chk-del" data-id="${esc(c.id)}" data-job="${esc(id)}" aria-label="ลบ ${esc(c.text)}">ลบ</button></li>`).join('')}</ul>` : `<p class="empty">ยังไม่มีรายการ ${btn('chk-start', id, 'ใส่รายการตั้งต้น', '')}</p>`}
+      ${docs(j).length ? `<ul class="list">${docs(j).map(c => `<li><input type="checkbox" data-act="chk" data-id="${esc(c.id)}" data-job="${esc(id)}" aria-label="${esc(c.text)}"${c.doneAt ? ' checked' : ''}><div class="grow"><span class="${c.doneAt ? 'done' : ''}">${esc(c.text)}</span>${c.doneAt ? `<div class="mute">${C.fmtAt(c.doneAt)}</div>` : ''}</div><button type="button" class="link" data-act="chk-del" data-id="${esc(c.id)}" data-job="${esc(id)}" aria-label="ลบ ${esc(c.text)}">ลบ</button></li>`).join('')}</ul>` : `<p class="empty">ยังไม่มีรายการ ${btn('chk-start', id, 'ใส่รายการตั้งต้น', '')}</p>`}
       <form class="row filters" data-form="chk" data-job="${esc(id)}" style="margin-top:8px"><input name="text" required placeholder="เพิ่มเอกสารที่ต้องมี" aria-label="เพิ่มเอกสาร" style="flex:1;width:auto"><button>เพิ่ม</button></form>
       <h2>บันทึกเหตุการณ์</h2>${quick(id)}
       ${logs.length ? `<ul class="list">${logs.map(l => logItem(l)).join('')}</ul>` : ''}`;
   }
   function filteredLogs() {
     const q = lq.toLowerCase();
-    return sortLogs(db.logs.filter(l => (!lt || l.type === lt) && (l.text + ' ' + (job(l.jobId)?.name || '')).toLowerCase().includes(q)));
+    return sortLogs(live('logs').filter(l => (!lt || l.type === lt) && (l.text + ' ' + (job(l.jobId)?.name || '')).toLowerCase().includes(q)));
   }
-  const logRows = () => { const L = filteredLogs(); return L.length ? `<ul class="list">${L.map(l => logItem(l, true)).join('')}</ul>` : `<p class="empty">${db.logs.length ? 'ไม่พบบันทึกที่ค้นหา' : 'ยังไม่มีบันทึก'}</p>`; };
+  const logRows = () => { const L = filteredLogs(); return L.length ? `<ul class="list">${L.map(l => logItem(l, true)).join('')}</ul>` : `<p class="empty">${live('logs').length ? 'ไม่พบบันทึกที่ค้นหา' : 'ยังไม่มีบันทึก'}</p>`; };
   const vLog = () => `<div class="head"><h1>บันทึกเหตุการณ์</h1>${canDownload() ? btn('csv', '', 'ส่งออกเป็น Excel (CSV)', '') : ''}</div>${quick()}
     <div class="two filters" style="margin:16px 0"><input type="search" data-q="logs" value="${esc(lq)}" placeholder="ค้นหาบันทึก" aria-label="ค้นหาบันทึก"><select data-q="type" aria-label="กรองประเภท">${opts([['', 'ทุกประเภท'], ...LOG_TYPES, 'อัตโนมัติ'], lt)}</select></div><div id="rows">${logRows()}</div>`;
+  function trashed() {
+    const L = [];
+    for (const j of db.jobs) {
+      if (j.deletedAt) L.push(['job', j, 'งาน', j.name, `รวมบันทึก ${db.logs.filter(l => l.jobId === j.id && !l.deletedAt).length} และเตือนความจำ ${db.reminders.filter(r => r.jobId === j.id && !r.deletedAt).length} รายการ`]);
+      else for (const c of j.checklist) if (c.deletedAt) L.push(['chk', c, 'เอกสาร', c.text, 'งาน: ' + j.name, j.id]);
+    }
+    const dead = new Set(db.jobs.filter(j => j.deletedAt).map(j => j.id)), of = x => job(x.jobId) ? 'งาน: ' + job(x.jobId).name : '';
+    for (const r of db.reminders) if (r.deletedAt && !dead.has(r.jobId)) L.push(['rem', r, 'เตือนความจำ', r.title, ['กำหนด ' + C.fmtDue(r), of(r)].filter(Boolean).join(' · ')]);
+    for (const l of db.logs) if (l.deletedAt && !dead.has(l.jobId)) L.push(['log', l, 'บันทึก', l.text, [C.fmtAt(l.at), of(l)].filter(Boolean).join(' · ')]);
+    return L.sort((a, b) => b[1].deletedAt.localeCompare(a[1].deletedAt));
+  }
+  const when = iso => { const d = new Date(iso); return C.fmtAt(`${C.ymd(d)}T${C.hm(d)}`); };
+  function vTrash() {
+    const L = trashed();
+    return `<p class="mute"><a href="#data">ข้อมูล</a></p><div class="head"><h1>ถังขยะ</h1>${L.length ? btn('trash-empty', '', 'ล้างถังขยะ', 'danger') : ''}</div>
+      <p>ของที่ลบจะอยู่ที่นี่จนกว่าคุณจะลบถาวร</p>
+      ${L.length ? `<ul class="list">${L.map(([k, x, kind, title, info, jid]) => `<li><div class="grow"><span class="tag">${kind}</span> <span class="pre">${esc(title)}</span><div class="mute">${esc(info)}</div><div class="mute">ลบเมื่อ ${when(x.deletedAt)}</div></div>
+        <div class="row acts">${[['trash-back', 'กู้คืน', ''], ['trash-purge', 'ลบถาวร', 'link danger']].map(([a, t, c]) => `<button type="button" class="${c}" data-act="${a}" data-id="${esc(x.id)}" data-kind="${k}" data-job="${esc(jid || '')}">${t}</button>`).join('')}</div></li>`).join('')}</ul>` : '<p class="empty">ถังขยะว่าง</p>'}`;
+  }
+  function vHolidays() {
+    const L = db.holidays.slice().sort((a, b) => b.id.localeCompare(a.id)), y = new Date().getFullYear();
+    const years = [...new Set(L.map(h => h.id.slice(0, 4)))];
+    return `<p class="mute"><a href="#data">ข้อมูล</a></p><h1>วันหยุดราชการ</h1>
+      <p>ใช้ตอนนับวันทำการ โดยข้ามเสาร์-อาทิตย์ให้อยู่แล้ว กรุณาใส่ตามประกาศของแต่ละปี</p>
+      <form class="quick" data-form="hol"><div class="row"><label>วันที่<input name="date" type="date" required></label><label>ชื่อวันหยุด<input name="text" required placeholder="เช่น วันหยุดชดเชย"></label><button class="pri" style="align-self:end">เพิ่ม</button></div></form>
+      <h2>เติมวันหยุดที่ตรงวันเดิมทุกปี</h2><div class="row">${[y, y + 1].map(n => btn('hol-fix', String(n), `เติมปี ${n + 543}`, '')).join('')}</div>
+      <p class="mute">ไม่รวมวันมาฆบูชา วิสาขบูชา อาสาฬหบูชา เข้าพรรษา พืชมงคล วันหยุดชดเชย และวันหยุดพิเศษ ต้องเพิ่มเอง และควรเทียบกับประกาศอีกครั้ง</p>
+      ${years.map(n => `<h2>ปี ${Number(n) + 543}</h2><ul class="list">${L.filter(h => h.id.startsWith(n)).reverse().map(h => `<li><div class="grow">${esc(h.name)}<div class="mute">${C.fmtDate(h.id)}</div></div>${btn('hol-del', h.id, 'ลบ')}</li>`).join('')}</ul>`).join('') || '<p class="empty">ยังไม่มีวันหยุด</p>'}`;
+  }
   const vData = () => `<h1>ข้อมูล</h1>
+    <h2>เครื่องมือ</h2><ul class="list"><li><div class="grow"><a href="#holidays">วันหยุดราชการ</a><div class="mute">ใส่ไว้ ${db.holidays.length} วัน ใช้คำนวณวันทำการ</div></div></li>
+    <li><div class="grow"><a href="#trash">ถังขยะ</a><div class="mute">${trashed().length} รายการ</div></div></li></ul>
     ${st.broken ? `<p class="note danger">อ่านข้อมูลเดิมในเครื่องไม่ได้ แอปจึงหยุดบันทึกเพื่อไม่ให้ทับของเดิม ${btn('raw', '', 'ดาวน์โหลดข้อมูลดิบ', '')} แล้วกู้คืนจากไฟล์สำรองด้านล่าง</p>` : ''}
     <h2>สำรองและกู้คืน</h2><p>${online ? 'ข้อมูลเก็บออนไลน์กับหน้าเว็บนี้ แยกเป็นของแต่ละบัญชี เปิดจากเครื่องไหนด้วยบัญชี Claude เดิมก็เห็นข้อมูลชุดเดียวกัน ถ้าลบหน้าเว็บนี้ ข้อมูลจะถูกลบไปด้วย จึงควรมีไฟล์สำรองไว้' : 'ข้อมูลเก็บอยู่ในเบราว์เซอร์นี้เท่านั้น ไม่ได้ส่งขึ้นเซิร์ฟเวอร์ใด ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย จึงควรสำรองเป็นประจำ'}</p>
     ${online ? '' : `<p class="mute">สำรองล่าสุด: ${db.lastBackup ? C.fmtAt((d => `${C.ymd(d)}T${C.hm(d)}`)(new Date(db.lastBackup))) : 'ยังไม่เคย'}</p>`}
@@ -131,13 +174,14 @@
   function render() {
     late = false;
     const h = location.hash.slice(1), id = h.startsWith('job-') ? h.slice(4) : '';
-    const name = id ? 'jobs' : { jobs: 1, log: 1, data: 1 }[h] ? h : 'today';
+    const name = id ? 'jobs' : { jobs: 1, log: 1, data: 1, trash: 1, holidays: 1 }[h] ? h : 'today';
+    const tab = { trash: 'data', holidays: 'data' }[name] || name;
     const f = document.activeElement?.closest?.('#view [data-act]'), sel = f && `[data-act="${f.dataset.act}"][data-id="${CSS.escape(f.dataset.id || '')}"]`;
     keep(); page = id || name;
-    $('#view').innerHTML = WAIT[st.status] ? `<p class="empty">${WAIT[st.status]}</p>` : id ? vJob(id) : { today: vToday, jobs: vJobs, log: vLog, data: vData }[name]();
+    $('#view').innerHTML = WAIT[st.status] ? `<p class="empty">${WAIT[st.status]}</p>` : id ? vJob(id) : { today: vToday, jobs: vJobs, log: vLog, data: vData, trash: vTrash, holidays: vHolidays }[name]();
     for (const e of fields()) { const v = drafts[page]?.[fkey(e)]; if (v) { e.value = v; if (e.selectedIndex === -1) e.selectedIndex = 0; } }
     if (sel) $('#view ' + sel)?.focus({ preventScroll: true });
-    document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   }
 
   // ---------- แบบฟอร์ม ----------
@@ -168,9 +212,9 @@
         db.jobs.push(n); addLog(n.id, 'เพิ่มงานนี้'); store.save(db); location.hash = '#job-' + n.id;
       }
     }, id && (async () => {
-      if (!await ask(`ลบงาน "${j.name}" พร้อมบันทึกและเตือนความจำทั้งหมดของงานนี้? กู้คืนไม่ได้`)) return false;
-      db.jobs = db.jobs.filter(x => x.id !== id); db.logs = db.logs.filter(l => l.jobId !== id); db.reminders = db.reminders.filter(r => r.jobId !== id);
-      location.hash = '#jobs'; commit('ลบงานแล้ว'); return true;
+      if (!await ask(`ลบงาน "${j.name}" พร้อมบันทึกและเตือนความจำของงานนี้? กู้คืนได้จากถังขยะ`)) return false;
+      const it = job(id); if (it) trash(it);
+      location.hash = '#jobs'; commit('ย้ายงานไปถังขยะแล้ว'); return true;
     }));
   }
   function remForm(r, jobId) {
@@ -179,7 +223,9 @@
     openForm(r ? 'แก้ไขเตือนความจำ' : 'เพิ่มเตือนความจำ', `<label>เรื่องที่ต้องทำ<input name="title" required value="${esc(v.title)}" placeholder="เช่น ครบกำหนดส่งมอบงาน"></label>
       <div class="two"><label>วันที่<input name="date" type="date" required value="${v.date}"></label><label>เวลา (ไม่ใส่ก็ได้)<input name="time" type="time" value="${esc(v.time)}"></label></div>
       <div id="be" class="mute"></div>
-      <details><summary>คำนวณวันครบกำหนด</summary><div class="two"><label>นับจากวันที่<input id="from" type="date" value="${C.ymd(new Date())}"></label><label>บวกอีกกี่วัน<input id="plus" type="number" step="1" placeholder="เช่น 30"></label></div><p class="mute">นับวันปฏิทิน วันถัดจากวันตั้งต้นเป็นวันที่ 1 และไม่ข้ามวันหยุด กรุณาตรวจกับสัญญาหรือระเบียบอีกครั้ง</p></details>
+      <details><summary>คำนวณวันครบกำหนด</summary><div class="two"><label>นับจากวันที่<input id="from" type="date" value="${C.ymd(new Date())}"></label><label>บวกอีกกี่วัน<input id="plus" type="number" step="1" min="-3650" max="3650" placeholder="เช่น 30"></label></div>
+      <label>นับแบบ<select id="unit"><option value="cal">วันปฏิทิน (นับทุกวัน)</option><option value="work">วันทำการ (ข้ามเสาร์-อาทิตย์และวันหยุด)</option></select></label>
+      <div id="how" class="mute" role="status"></div><p class="mute">วันถัดจากวันตั้งต้นเป็นวันที่ 1 กรุณาตรวจกับสัญญาหรือระเบียบอีกครั้ง</p></details>
       <div class="two"><label>ขึ้นเตือนล่วงหน้า<select name="lead">${opts([['0', 'ตามปกติ (7 วัน)'], ['14', '14 วัน'], ['30', '30 วัน'], ['60', '60 วัน']], String(v.lead || 0))}</select></label><label>ทำซ้ำ<select name="repeat">${opts([['', 'ไม่ซ้ำ'], ['monthly', 'ทุกเดือน'], ['yearly', 'ทุกปี']], v.repeat)}</select></label></div>
       <label>งาน<select name="jobId">${jobOpts(v.jobId)}</select></label>`,
     d => {
@@ -187,17 +233,35 @@
       d.lead = Number(d.lead); d.jobId = d.jobId || null; d.day = r && r.date === d.date && r.day ? r.day : Number(d.date.slice(8));
       if (r) Object.assign(r, d); else db.reminders.push({ id: uid(), createdAt: new Date().toISOString(), doneAt: null, ...d });
       commit('บันทึกเตือนความจำแล้ว');
-    }, id && (async () => { if (!await ask(`ลบ "${r.title}"?`)) return false; db.reminders = db.reminders.filter(x => x.id !== id); commit('ลบแล้ว'); return true; }));
-    const f = $('#form'), show = () => { $('#be').textContent = f.date.value ? 'ตรงกับ ' + C.fmtDate(f.date.value) : ''; };
-    const calc = () => { if ($('#from').value && $('#plus').value) { f.date.value = C.addDays($('#from').value, Math.trunc(Number($('#plus').value))); show(); } };
-    f.date.oninput = show; $('#from').oninput = $('#plus').oninput = calc; show();
+    }, id && (async () => { const r = find('reminders', id); if (r) trash(r); commit('ย้ายไปถังขยะแล้ว'); return true; }));
+    const f = $('#form'), hol = holidays();
+    function show() {
+      const s = f.date.value, el = $('#be'); if (!s) { el.textContent = ''; return; }
+      el.textContent = 'ตรงกับ ' + C.fmtDate(s);
+      if (C.isWorkday(s, hol)) return;
+      const n = C.nextWorkday(s, hol), b = document.createElement('button');
+      el.append(` ซึ่งเป็นวันหยุด${hol.has(s) ? ` (${hol.get(s)})` : ''} `);
+      b.type = 'button'; b.id = 'next'; b.textContent = 'เลื่อนเป็น ' + C.fmtDate(n); b.onclick = () => { f.date.value = n; show(); }; el.append(b);
+    }
+    function calc() {
+      const from = $('#from').value, n = Math.trunc(Number($('#plus').value)), how = $('#how'); how.textContent = '';
+      if (!from || !$('#plus').value || Math.abs(n) > 3650) return;
+      const work = $('#unit').value === 'work', to = work ? C.addWorkdays(from, n, hol) : C.addDays(from, n);
+      f.date.value = to; show(); if (!work) return;
+      const [a, b] = from < to ? [from, to] : [to, from];
+      const skip = db.holidays.filter(h => h.id > a && h.id < b && ![0, 6].includes(new Date(h.id + 'T00:00').getDay())).sort((x, y) => x.id.localeCompare(y.id));
+      const none = []; for (let y = +a.slice(0, 4); y <= +b.slice(0, 4); y++) if (!db.holidays.some(h => h.id.startsWith(y))) none.push(y + 543);
+      how.textContent = [skip.length ? 'ข้ามวันหยุด: ' + skip.map(h => `${h.name} (${C.fmtDate(h.id)})`).join(', ') : 'ไม่มีวันหยุดราชการที่ใส่ไว้ในช่วงนี้',
+        none.length ? `ยังไม่ได้ใส่วันหยุดปี ${none.join(', ')} ผลอาจคลาดเคลื่อน เพิ่มได้ที่หน้า "ข้อมูล"` : ''].filter(Boolean).join(' · ');
+    }
+    f.date.oninput = show; $('#from').oninput = $('#plus').oninput = $('#unit').oninput = calc; show();
   }
   function logForm(l) {
     const id = l.id; cur = ['log', id];
     openForm('แก้ไขบันทึก', `<label>วันเวลาที่เกิดเหตุการณ์<input name="at" type="datetime-local" required value="${l.at}"></label><label>ประเภท<select name="type">${opts(LOG_TYPES.includes(l.type) ? LOG_TYPES : [l.type, ...LOG_TYPES], l.type)}</select></label>
       <label>งาน<select name="jobId">${jobOpts(l.jobId)}</select></label><label>รายละเอียด<textarea name="text" required>${esc(l.text)}</textarea></label>`,
     d => { const l = find('logs', id); if (!l) return gone(); d.at = d.at.slice(0, 16); d.jobId = d.jobId || null; Object.assign(l, d, { editedAt: new Date().toISOString() }); commit('แก้ไขแล้ว'); },
-    async () => { if (!await ask('ลบบันทึกนี้? กู้คืนไม่ได้')) return false; db.logs = db.logs.filter(x => x.id !== id); commit('ลบแล้ว'); return true; });
+    async () => { const l = find('logs', id); if (l) trash(l); commit('ย้ายไปถังขยะแล้ว'); return true; });
   }
   const canDownload = () => !online || !!saver;
   async function download(name, text, type) {
@@ -209,6 +273,13 @@
     return true;
   }
 
+  const LIST = { job: 'jobs', rem: 'reminders', log: 'logs' };
+  const inTrash = (k, id, jid) => (k === 'chk' ? job(jid)?.checklist || [] : db[LIST[k]]).find(x => x.id === id && x.deletedAt);
+  function purge(k, id, jid) {
+    if (k === 'chk') { const j = job(jid); j.checklist = j.checklist.filter(c => c.id !== id); return; }
+    db[LIST[k]] = db[LIST[k]].filter(x => x.id !== id);
+    if (k === 'job') for (const n of ['logs', 'reminders']) db[n] = db[n].filter(x => x.jobId !== id);
+  }
   const acts = {
     'job-new': () => jobForm(), 'job-edit': id => jobForm(job(id)),
     'rem-new': id => remForm(null, id), 'rem-edit': id => remForm(find('reminders', id)), 'log-edit': id => logForm(find('logs', id)),
@@ -220,11 +291,29 @@
       r.doneAt = nowAt(); commit('ทำแล้ว ลงบันทึกให้เรียบร้อย');
     },
     chk: (id, el) => { const j = job(el.dataset.job), c = j.checklist.find(x => x.id === id); c.doneAt = c.doneAt ? null : nowAt(); addLog(j.id, `${c.doneAt ? 'เอกสารครบ' : 'ยกเลิกเครื่องหมายเอกสาร'}: ${c.text}`); commit(); },
-    'chk-del': async (id, el) => { const jid = el.dataset.job, c = job(jid).checklist.find(x => x.id === id); if (await ask(`ลบ "${c.text}" ออกจากรายการ?`)) { const j = job(jid); if (!j) return gone(); j.checklist = j.checklist.filter(x => x.id !== id); commit(); } },
-    'chk-start': id => { job(id).checklist = STARTER.map(text => ({ id: uid(), text, doneAt: null })); commit('ใส่รายการตั้งต้นแล้ว ปรับให้ตรงกับงานได้'); },
+    'chk-del': (id, el) => { trash(job(el.dataset.job).checklist.find(x => x.id === id)); commit('ย้ายไปถังขยะแล้ว'); },
+    'trash-back': (id, el) => { const x = inTrash(el.dataset.kind, id, el.dataset.job); if (!x) return gone(); x.deletedAt = null; commit('กู้คืนแล้ว'); },
+    'trash-purge': async (id, el) => {
+      const { kind, job: jid } = el.dataset;
+      if (!await ask('ลบถาวร? หลังจากนี้กู้คืนไม่ได้')) return;
+      if (inTrash(kind, id, jid)) purge(kind, id, jid);
+      commit('ลบถาวรแล้ว');
+    },
+    'trash-empty': async () => {
+      const L = trashed().map(([k, x, , , , jid]) => [k, x.id, jid]);
+      if (!await ask(`ลบถาวรทั้งหมด ${L.length} รายการ? หลังจากนี้กู้คืนไม่ได้`)) return;
+      for (const [k, id, jid] of L) if (inTrash(k, id, jid)) purge(k, id, jid);
+      commit('ล้างถังขยะแล้ว');
+    },
+    'hol-fix': y => {
+      const have = holidays(), add = C.fixedHolidays(y).filter(h => !have.has(h.id));
+      db.holidays.push(...add); commit(add.length ? `เพิ่ม ${add.length} วันแล้ว` : 'มีครบแล้ว');
+    },
+    'hol-del': id => { db.holidays = db.holidays.filter(h => h.id !== id); commit('ลบวันหยุดแล้ว'); },
+    'chk-start': id => { job(id).checklist.push(...STARTER.map(text => ({ id: uid(), text, doneAt: null }))); commit('ใส่รายการตั้งต้นแล้ว ปรับให้ตรงกับงานได้'); },
     print: () => window.print(),
     csv: () => download(`บันทึกพัสดุ-${C.ymd(new Date())}.csv`, C.makeCSV([['วันที่เกิดเหตุการณ์', 'ประเภท', 'งาน', 'รายละเอียด', 'แก้ไขภายหลัง'], ...filteredLogs().map(l => [C.fmtAt(l.at), l.type, job(l.jobId)?.name, l.text, l.editedAt ? 'ใช่' : ''])]), 'text/csv'),
-    ics: () => { const L = db.reminders.filter(r => !r.doneAt); if (!L.length) return toast('ยังไม่มีเตือนความจำให้ส่งออก'); download('เตือนงานพัสดุ.ics', C.makeICS(L, r => job(r.jobId)?.name, new Date()), 'text/calendar'); },
+    ics: () => { const L = live('reminders').filter(r => !r.doneAt); if (!L.length) return toast('ยังไม่มีเตือนความจำให้ส่งออก'); download('เตือนงานพัสดุ.ics', C.makeICS(L, r => job(r.jobId)?.name, new Date()), 'text/calendar'); },
     backup: async () => {
       if (st.broken) return toast('อ่านข้อมูลเดิมไม่ได้ ใช้ปุ่มดาวน์โหลดข้อมูลดิบแทน');
       const at = new Date().toISOString();
@@ -240,7 +329,8 @@
     const f = e.target, k = f.dataset.form; if (!k) return;
     e.preventDefault(); const d = new FormData(f), text = d.get('text').trim(); if (!text) return;
     f.reset(); drafts[page] = {};
-    if (k === 'quick') { addLog(d.get('jobId'), text, d.get('type')); commit('บันทึกแล้ว ' + C.fmtAt(nowAt())); }
+    if (k === 'hol') { const id = d.get('date'); db.holidays = db.holidays.filter(h => h.id !== id).concat({ id, name: text }); commit('เพิ่มวันหยุดแล้ว'); }
+    else if (k === 'quick') { addLog(d.get('jobId'), text, d.get('type')); commit('บันทึกแล้ว ' + C.fmtAt(nowAt())); }
     else { job(f.dataset.job).checklist.push({ id: uid(), text, doneAt: null }); commit(); }
   });
   document.addEventListener('input', e => {
@@ -261,6 +351,7 @@
   const refresh = () => { if (typing()) late = true; else render(); };
   document.addEventListener('focusout', () => setTimeout(() => { if (late && !typing()) render(); }, 600));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && st.status === 'ready') refresh(); });
+  window.addEventListener('beforeunload', e => { if (st.saving || (online && st.failed)) e.preventDefault(); });
   $('#dlg').addEventListener('close', () => { cur = null; });
 
   const openers = { job: id => jobForm(id && job(id)), rem: (id, j) => remForm(id && find('reminders', id), j), log: id => logForm(find('logs', id)) };
@@ -271,7 +362,7 @@
   // หน้าเว็บถูกอัปเดตระหว่างกรอกอยู่: คืนข้อความและแบบฟอร์มที่เปิดค้างไว้
   let reopen = null;
   function restoreForm({ cur: [k, id, j], values }) {
-    if (id && !find({ job: 'jobs', rem: 'reminders', log: 'logs' }[k], id)) return;
+    if (id && !find(LIST[k], id)) return;
     openers[k](id, j);
     for (const [n, v] of Object.entries(values)) if ($('#form').elements[n]) $('#form').elements[n].value = v;
   }
