@@ -91,3 +91,9 @@ test('รายการงานแยกตามวัน เก่าไป�
   assert.deepEqual(C.byDay(L, x => x.at).map(([d, x]) => d + x.map(y => y.i).join('')), ['2026-12-22ab', '2027-01-01c']);
   assert.equal(C.fmtLong('2026-12-22'), 'วันอังคารที่ 22 ธันวาคม 2569');
 });
+test('ไฟล์สำรอง: ธงยังไม่ลงสารบรรณ/ทำเสร็จต้องเป็นจริงเท็จ', () => {
+  const l = x => ({ ...C.empty(), letters: [{ id: 'a', title: 't', createdAt: '2026-12-22T00:00:00.000Z', moves: [{ id: 'm', kind: 'in', at: '2026-12-22T09:00' }], ...x }] });
+  assert.equal(C.checkBackup(l({ draft: true, done: false })).letters[0].draft, true);
+  C.checkBackup(l({}));
+  assert.throws(() => C.checkBackup(l({ draft: '<b>' })));
+});
