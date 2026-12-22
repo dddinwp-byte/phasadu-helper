@@ -1,7 +1,7 @@
 /* สมุดทะเบียน: ปกกรมท่า บัตรกระดาษมุมมน เส้นคั่นแดงคู่ ตราประทับน้ำเงิน */
 @font-face{font-family:Sarabun;font-weight:400 700;font-display:swap;src:url(fonts/sarabun-thai-400-normal.woff2) format('woff2');unicode-range:U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC}
 @font-face{font-family:Sarabun;font-weight:400 700;font-display:swap;src:url(fonts/sarabun-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212,U+FEFF,U+FFFD}
-:root{color-scheme:light dark;--page:light-dark(#f4f4f0,#171b23);--card:light-dark(#fff,#212733);--well:light-dark(#e9eaea,#10141b);--ink:light-dark(#263047,#e4e5e2);--mute:light-dark(#5c6473,#a3abb9);--line:light-dark(#dfe2e5,#343d4c);--cover:light-dark(#2a3a5e,#2b3857);--cover2:light-dark(#223050,#222d48);--ac:light-dark(#2a3a5e,#b9c6e6);--on:light-dark(#fff,#18202f);--stamp:light-dark(#4650a8,#a9b4f5);--red:light-dark(#a8323b,#f2a49e);--amb:light-dark(#835000,#e6bd78);--rule:light-dark(#d9a3a5,#7d4f55);--soft:light-dark(#f0f1f2,#2a3240);--shade:0 1px 2px #1b243614,0 6px 18px #1b24360d;--font:Sarabun,"TH Sarabun New","Noto Sans Thai",Thonburi,"Leelawadee UI",sans-serif}
+:root{color-scheme:light dark;--page:light-dark(#f4f4f0,#171b23);--card:light-dark(#fff,#212733);--well:light-dark(#e9eaea,#10141b);--ink:light-dark(#263047,#e4e5e2);--mute:light-dark(#5c6473,#a3abb9);--line:light-dark(#dfe2e5,#343d4c);--cover:light-dark(#2a3a5e,#2b3857);--cover2:light-dark(#223050,#222d48);--ac:light-dark(#2a3a5e,#b9c6e6);--on:light-dark(#fff,#18202f);--stamp:light-dark(#4650a8,#a9b4f5);--red:light-dark(#a8323b,#f2a49e);--amb:light-dark(#835000,#e6bd78);--soft:light-dark(#f0f1f2,#2a3240);--shade:0 1px 2px #1b243614,0 6px 18px #1b24360d;--font:Sarabun,"TH Sarabun New","Noto Sans Thai",Thonburi,"Leelawadee UI",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}[hidden]{display:none!important}
 /* ฟอนต์เดียว น้ำหนักเดียวทั้งแอป แยกความสำคัญด้วยขนาดและสี */
@@ -43,7 +43,7 @@ button.link{border:0;background:none;color:var(--mute);padding:6px 8px}
 .day{font:400 .92rem/1.5 var(--font);color:var(--mute);margin:20px 0 6px;text-align:center}.list .ev{margin:0;padding-inline:0}
 .overdue{color:var(--red)}.today,.soon{color:var(--amb)}
 .tag{display:inline-block;font-size:.85rem;line-height:1.5;padding:0 9px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
-.hot{color:var(--red);border-color:var(--rule)}h1 .tag{font:400 .95rem/1.6 var(--font);vertical-align:middle}
+.hot{color:var(--red);font-size:.85rem;margin-left:4px;white-space:nowrap}h1 .hot{font-size:.95rem}
 input[type=checkbox]{width:22px;height:22px;margin:3px 0 0;accent-color:var(--ac);flex:none}
 .done{text-decoration:line-through;color:var(--mute)}
 .empty{padding:30px 20px;border-radius:16px;border:1px dashed var(--line);color:var(--mute);margin:0;text-align:center;text-wrap:balance}
@@ -52,7 +52,7 @@ input[type=checkbox]{width:22px;height:22px;margin:3px 0 0;accent-color:var(--ac
 .tick{flex:none;display:grid;place-content:start center;cursor:pointer}
 .slim>li{padding:0;gap:4px;align-items:center;min-height:36px;font-size:.95rem;line-height:1.5}
 .slim .grow{margin:0 0 4px;padding:5px 0 0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.slim .grow>div{display:inline}
-.slim a{text-decoration:none;color:var(--ink)}.slim .mute,.slim .when{font-size:.85rem}.slim .mute a{color:var(--mute)}.slim .tag{font-size:.78rem;line-height:1.35;padding:0 7px}
+.slim a{text-decoration:none;color:var(--ink)}.slim .mute,.slim .when{font-size:.85rem}.slim .mute a{color:var(--mute)}
 .slim .tick{align-self:stretch;place-content:center;width:36px;margin-left:-10px}.slim input[type=checkbox]{width:17px;height:17px;margin:0}
 .slim button.link{min-height:36px;padding:0 0 0 6px;font-size:.85rem;white-space:nowrap}
 .big>li{position:relative;min-height:50px;padding:9px 0;gap:12px}.big a.grow{font-size:1rem;margin:0;padding:0}.big a.grow::after{content:"";position:absolute;inset:0 -14px}.big a:focus-visible{outline:0}.big a:focus-visible::after{outline:2px solid var(--stamp);outline-offset:-3px;border-radius:14px}.big .when{max-width:48%;text-align:right}

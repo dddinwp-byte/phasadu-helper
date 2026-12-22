@@ -110,7 +110,7 @@
   const place = l => { const m = last(l); return m.kind === 'in' ? `อยู่กับเรา ${since(l)}` : m.kind === 'out' ? `อยู่ที่ ${m.who} ${since(l)}` : 'ปิดงานแล้ว'; };
   // หน้าจอไม่บอกระยะเวลา ตัวเลขเต็มอยู่ในไฟล์ CSV
   const whereNow = l => last(l).kind === 'out' ? `อยู่ที่ ${last(l).who}` : 'อยู่กับเรา';
-  const urgent = l => l.urgency && l.urgency !== 'ปกติ' ? ` <span class="tag hot">${esc(l.urgency)}</span>` : '';
+  const urgent = l => l.urgency && l.urgency !== 'ปกติ' ? ` <span class="hot">${esc(l.urgency)}</span>` : '';
   // แถวแบบเดียวกับแท็บงาน: ชื่องาน กับเลขรับถ้ามี งานอยู่ที่ใครบอกไว้ที่หัวกลุ่ม รายละเอียดอยู่ในหน้างาน
   const letterItem = l => `<li><div class="grow">${docLink(l.id)}${isShut(l) ? '' : urgent(l)}${l.regNo ? ` <span class="mute no">${esc(l.regNo)}</span>` : ''}</div></li>`;
   const byAge = (a, b) => last(a).at.localeCompare(last(b).at) || (last(a).createdAt || '').localeCompare(last(b).createdAt || ''); // เวลาเดียวกันดูว่าบันทึกอันไหนก่อน
