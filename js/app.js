@@ -136,26 +136,25 @@
   const entry = (act, id, l, title, at, tag, text) => `<button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="${act}" data-id="${esc(id)}" data-job="${esc(l.id)}">${title ? `<strong>${esc(title)}</strong>` : ''}<span class="mute"><time>${C.fmtAt(at)}</time>${tag ? ' · ' + esc(tag) : ''}</span>${text ? `<span class="pre">${esc(text)}</span>` : ''}</button>`;
   const vTimeline = l => `<h2>เส้นเวลา</h2><div class="sides" aria-hidden="true"><span>เรา</span><span>ผู้อื่น</span></div>
       <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}"><span class="dot" aria-hidden="true">${i + 1}</span>${entry('move-edit', m.id, l, moveText(m), m.at, stepLogs(l, m.id).length ? `จดไว้ ${stepLogs(l, m.id).length}` : '', m.note)}</li>`).join('')}${last(l).kind === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>`;
-  // ช่องจดและสิ่งที่จดไว้พับรวมกัน แตะหัวข้อเพื่อเปิด ไม่ขึ้นเส้นเวลา
+  // บันทึกและเตือนความจำของงานพับรวมกันในหัวข้อเดียว แตะเพื่อเปิด ไม่ขึ้นเส้นเวลา
   let notesFor = '';
   function vNotes(l) {
-    const L = sortLogs(live('logs').filter(x => x.docId === l.id));
-    return `<details id="jot"${notesFor === l.id ? ' open' : ''}><summary><h2><span>จดบันทึกของงานนี้${L.length ? ` (${L.length})` : ''}<i aria-hidden="true"></i></span></h2></summary>${quick(l.id)}
-      ${L.length ? `<ul class="list notes">${L.map(x => `<li>${entry('log-edit', x.id, l, '', x.at, ['ทั่วไป', 'อัตโนมัติ'].includes(x.type) ? '' : x.type, x.text)}</li>`).join('')}</ul>` : ''}</details>`;
+    const L = sortLogs(live('logs').filter(x => x.docId === l.id)), rem = live('reminders').filter(r => r.docId === l.id).sort((a, b) => !!a.doneAt - !!b.doneAt || C.byDue(a, b)), n = L.length + rem.length;
+    return `<details id="jot"${notesFor === l.id ? ' open' : ''}><summary><h2><span>บันทึกและเตือนความจำ${n ? ` (${n})` : ''}<i aria-hidden="true"></i></span></h2></summary>${quick(l.id)}
+      ${L.length ? `<ul class="list notes">${L.map(x => `<li>${entry('log-edit', x.id, l, '', x.at, ['ทั่วไป', 'อัตโนมัติ'].includes(x.type) ? '' : x.type, x.text)}</li>`).join('')}</ul>` : ''}
+      <h3 class="day">เตือนความจำ</h3>${rem.length ? `<ul class="list">${rem.map(x => remItem(x)).join('')}</ul>` : ''}<p class="under">${btn('rem-doc', l.id, 'เพิ่มเตือนความจำ', '')}</p></details>`;
   }
   function vDoc(id) {
     const l = letter(id);
     if (!l) return '<h1>ไม่พบงานนี้</h1><p><a href="#docs">กลับไปทะเบียนสารบรรณ</a></p>';
     const k = last(l).kind, got = l.moves[0].at;
     const info = [['เลขที่หนังสือ', l.docNo], ['ลงวันที่', l.docDate && C.fmtDate(l.docDate)], ['จาก', l.from], ['จะทำวันที่', k === 'in' && !l.done && l.doOn && C.fmtDate(l.doOn)], ['หมายเหตุ', l.note]].filter(x => x[1]);
-    const rem = live('reminders').filter(r => r.docId === id).sort((a, b) => !!a.doneAt - !!b.doneAt || C.byDue(a, b));
     const stamp = `<div class="stamp"><b>${l.moves[0].who ? 'รับงาน' : 'ตั้งเรื่อง'}</b><dl><dt>เลขรับ</dt><dd>${esc(l.regNo) || '&nbsp;'}</dd><dt>วันที่</dt><dd>${C.fmtDate(got.slice(0, 10))}</dd><dt>เวลา</dt><dd>${esc(got.slice(11))} น.</dd></dl></div>`;
     return `<p class="back"><a href="#${from}">${from === 'todo' ? 'งาน' : 'ทะเบียนสารบรรณ'}</a></p><div class="head"><h1>${esc(l.title)}${urgent(l)}</h1>${btn('let-edit', id, 'แก้ไขข้อมูลงาน', 'link')}</div>
       <div class="sheet${info.length ? '' : ' one'}">${info.length ? `<dl>${info.map(([a, b]) => `<dt>${a}</dt><dd class="pre">${esc(b)}</dd>`).join('')}</dl>` : ''}${stamp}</div>
       <div class="now"><div class="row">${l.draft ? btn('todo-done', id, 'ทำเสร็จ ลงสารบรรณ', 'pri') : k === 'in' ? (l.done ? btn('let-redo', id, 'กลับไปทำต่อ') : '') + btn('let-send', id, 'เสนอ / ส่ง', 'pri') + btn('let-close', id, 'ปิดงาน') : k === 'out' ? btn('let-send', id, 'ส่งต่อ') + btn('let-recv', id, 'รับกลับ', 'pri') + btn('let-close', id, 'ปิดงาน') : btn('let-recv', id, 'เปิดงานอีกครั้ง', '')}</div></div>
       ${vTimeline(l)}
-      ${vNotes(l)}
-      <h2>เตือนความจำ</h2>${rem.length ? `<ul class="list">${rem.map(x => remItem(x)).join('')}</ul>` : '<p class="empty">ยังไม่มีวันครบกำหนดของงานนี้</p>'}<p class="under">${btn('rem-doc', id, 'เพิ่มเตือนความจำ', '')}</p>`;
+      ${vNotes(l)}`;
   }
   const people = () => db.people.slice().sort((a, b) => (a.order || 0) - (b.order || 0) || a.id.localeCompare(b.id));
   const pname = p => p.role ? `${p.name} (${p.role})` : p.name;
