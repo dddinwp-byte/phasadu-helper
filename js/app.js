@@ -26,8 +26,12 @@
   const trash = x => { x.deletedAt = new Date().toISOString(); };
   let timer;
   function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => t.classList.remove('on'), 4000); }
-  function addLog({ docId, jobId }, text, type = 'อัตโนมัติ') {
-    db.logs.push({ id: uid(), jobId: jobId || null, docId: docId || null, type, text, at: nowAt(), createdAt: new Date().toISOString() });
+  // moveId = จดไว้ที่ขั้นไหนของเส้นเวลา ไม่ระบุคือขั้นล่าสุด ของเก่าที่ไม่มีค่านี้ดูจากเวลาที่จด
+  const stepOf = (l, x) => (l.moves.find(m => m.id === x.moveId) || l.moves.filter(m => m.at <= x.at).pop() || l.moves[0]).id;
+  const stepLogs = (l, mid) => sortLogs(live('logs').filter(x => x.docId === l.id && stepOf(l, x) === mid));
+  function addLog({ docId, jobId, moveId }, text, type = 'อัตโนมัติ') {
+    const l = docId && letter(docId); moveId = moveId || (l && last(l).id) || null;
+    db.logs.push({ id: uid(), jobId: jobId || null, docId: docId || null, moveId, type, text, at: nowAt(), createdAt: new Date().toISOString() });
   }
   async function commit(msg) { render(); if (await store.save(db) && msg) toast(msg); }
   // หน้าเว็บบน claude.ai ใช้ confirm() ไม่ได้ จึงมีกล่องยืนยันของแอปเอง
@@ -50,8 +54,8 @@
   function remItem(r, home) { // home: ในหน้าทะเบียน บอกด้วยว่าเป็นของเรื่องไหน
     const now = new Date(), b = C.bucket(r, now);
     const extra = [C.fmtDue(r), r.repeat === 'monthly' ? 'ซ้ำทุกเดือน' : r.repeat === 'yearly' ? 'ซ้ำทุกปี' : '', workLeft(r, now)].filter(Boolean).join(' · ');
-    return `<li><input type="checkbox" data-act="rem-done" data-id="${esc(r.id)}" aria-label="ทำแล้ว: ${esc(r.title)}"${r.doneAt ? ' checked' : ''}>
-      <div class="grow"><div class="${r.doneAt ? 'done' : ''}">${esc(r.title)}</div><div class="mute">${extra}${home && (docLink(r.docId) || esc(ownerName(r))) ? ' · ' + (docLink(r.docId) || esc(ownerName(r))) : ''}</div></div>
+    return `<li>${tick('rem-done', r.id, 'ทำแล้ว: ' + r.title, r.doneAt)}
+      <div class="grow"><div class="${r.doneAt ? 'done' : ''}">${esc(r.title)}</div> <div class="mute">${extra}${home && (docLink(r.docId) || esc(ownerName(r))) ? ' · ' + (docLink(r.docId) || esc(ownerName(r))) : ''}</div></div>
       ${r.doneAt ? '' : `<span class="when ${b}">${C.countdown(r, now)}</span>`}<div class="row acts">${btn('rem-edit', r.id, 'แก้ไข')}</div></li>`;
   }
   const sortLogs = a => a.slice().sort((x, y) => (y.at + y.createdAt).localeCompare(x.at + x.createdAt));
@@ -73,21 +77,22 @@
     later: ['ทำวันหน้า', 'ยังไม่ได้กำหนดงานที่จะทำวันหน้า กดกำหนดวันที่งานในช่องเข้ามาแล้ว', () => TODO.in[2]().filter(l => l.doOn > today()), l => l.doOn],
     soon: ['กำลังจะมา', 'ยังไม่มีงานที่กำลังจะมา', () => live('reminders').filter(r => r.coming), r => r.date],
   };
+  const tick = (act, id, label, on) => `<label class="tick"><input type="checkbox" data-act="${act}" data-id="${esc(id)}" aria-label="${esc(label)}"${on ? ' checked' : ''}></label>`;
+  const short = d => C.fmtDate(d).split(' ').slice(1, d.slice(0, 4) === today().slice(0, 4) ? 3 : 4).join(' ');
   function todoItem(l) {
-    const m = last(l), plan = tk === 'in' && l.doOn ? `ทำ ${C.fmtDate(l.doOn)}` : '';
-    return `<li><input type="checkbox" data-act="todo-done" data-id="${esc(l.id)}" aria-label="ทำเสร็จ: ${esc(l.title)}"><div class="grow">${docLink(l.id)}${urgent(l)}
-      <div class="mute">${[tk === 'in' ? `${m.at.slice(11)} น.` : `รับ ${C.fmtAt(m.at)}`, m.who && 'จาก ' + m.who, plan].filter(Boolean).map(esc).join(' · ')}</div></div>${btn('todo-day', l.id, l.doOn ? 'เปลี่ยนวัน' : 'กำหนดวัน')}</li>`;
+    const m = last(l), day = !l.doOn ? 'กำหนดวัน' : tk === 'in' ? `ทำ ${short(l.doOn)}` : 'เปลี่ยนวัน';
+    return `<li>${tick('todo-done', l.id, 'ทำเสร็จ: ' + l.title)}<div class="grow">${docLink(l.id)}${urgent(l)} <span class="mute">${esc([m.who, tk === 'in' ? m.at.slice(11) : `รับ ${short(m.at.slice(0, 10))}`].filter(Boolean).join('\u00a0·\u00a0'))}</span></div>${btn('todo-day', l.id, day)}</li>`;
   }
-  const comingItem = r => `<li><div class="grow"><button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="soon-edit" data-id="${esc(r.id)}"><strong>${esc(r.title)}</strong>${r.who ? `<span class="mute">จาก ${esc(r.who)}</span>` : ''}${r.note ? `<span class="pre mute">${esc(r.note)}</span>` : ''}</button></div>${btn('soon-got', r.id, 'รับงาน', '')}</li>`;
+  const comingItem = r => `<li><button type="button" class="ev grow" title="แตะเพื่อแก้ไข" data-act="soon-edit" data-id="${esc(r.id)}">${esc(r.title)} <span class="mute">${esc([r.who, r.note].filter(Boolean).join(' · '))}</span></button>${btn('soon-got', r.id, 'รับงาน')}</li>`;
   function vTodo() {
     const d0 = today(), [, none, list, at] = TODO[tk], G = C.byDay(list(), at);
     const near = d => ({ [d0]: 'วันนี้', [C.addDays(d0, -1)]: 'เมื่อวาน', [C.addDays(d0, 1)]: 'พรุ่งนี้' }[d]), late = d => tk !== 'in' && d < d0;
     const due = live('reminders').filter(r => !r.coming && !r.doneAt && C.bucket(r, new Date()) !== 'later').sort(C.byDue);
     return `<div class="head"><div><h1>งานที่ต้องทำ</h1><div class="mute">${C.fmtLong(d0)}</div></div>${btn('let-new', '', 'รับงาน', 'pri')}</div>
       <div class="segs filters" role="group" aria-label="เลือกดูงาน">${Object.entries(TODO).map(([k, x]) => `<button type="button" class="seg" data-act="todo-tab" data-id="${k}" aria-pressed="${tk === k}"><b>${x[2]().length}</b>${x[0]}</button>`).join('')}</div>
-      ${G.map(([d, L]) => `<h3 class="day${late(d) ? ' overdue' : ''}">${C.fmtLong(d)}${late(d) ? ' · เลยกำหนด' : near(d) ? ` · ${near(d)}` : ''}</h3><ul class="list">${L.map(tk === 'soon' ? comingItem : todoItem).join('')}</ul>`).join('') || `<p class="empty">${none}</p>`}
+      ${G.map(([d, L]) => `<h3 class="day${late(d) ? ' overdue' : ''}">${C.fmtLong(d)}${late(d) ? ' · เลยกำหนด' : near(d) ? ` · ${near(d)}` : ''}</h3><ul class="list slim">${L.map(tk === 'soon' ? comingItem : todoItem).join('')}</ul>`).join('') || `<p class="empty">${none}</p>`}
       ${tk === 'soon' ? `<p class="under">${btn('soon-new', '', 'เพิ่มงานที่กำลังจะมา', '')}</p>` : ''}
-      ${due.length ? `<h2>เตือนความจำ (${due.length})</h2><ul class="list">${due.map(r => remItem(r, true)).join('')}</ul>` : ''}`;
+      ${due.length ? `<h2>เตือนความจำ (${due.length})</h2><ul class="list slim">${due.map(r => remItem(r, true)).join('')}</ul>` : ''}`;
   }
   // ---------- ทะเบียนสารบรรณ ----------
   let dq = '', dt = 'in';
@@ -134,7 +139,7 @@
   const moveText = m => m.kind === 'in' ? (m.who ? `รับจาก ${m.who}` : 'ตั้งเรื่องเอง') : m.kind === 'out' ? `ส่งถึง ${m.who}${m.action ? ' ' + m.action : ''}` : 'ปิดงาน';
   const entry = (act, id, l, title, at, tag, text) => `<button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="${act}" data-id="${esc(id)}" data-job="${esc(l.id)}">${title ? `<strong>${esc(title)}</strong>` : ''}<span class="mute"><time>${C.fmtAt(at)}</time>${tag ? ' · ' + esc(tag) : ''}</span>${text ? `<span class="pre">${esc(text)}</span>` : ''}</button>`;
   const vTimeline = l => `<h2>เส้นเวลา</h2><div class="sides" aria-hidden="true"><span>เรา</span><span>ผู้อื่น</span></div>
-      <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}"><span class="dot" aria-hidden="true">${i + 1}</span>${entry('move-edit', m.id, l, moveText(m), m.at, '', m.note)}</li>`).join('')}${last(l).kind === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>`;
+      <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}"><span class="dot" aria-hidden="true">${i + 1}</span>${entry('move-edit', m.id, l, moveText(m), m.at, stepLogs(l, m.id).length ? `จดไว้ ${stepLogs(l, m.id).length}` : '', m.note)}</li>`).join('')}${last(l).kind === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>`;
   // สิ่งที่จดไว้ไม่ขึ้นเส้นเวลา เก็บพับไว้ กดดูเมื่ออยากดู
   let notesFor = '';
   function vNotes(l) {
@@ -268,13 +273,21 @@
     const l = letter(id); if (!l) return gone();
     cur = ['done', id];
     openForm(l.draft ? 'ทำเสร็จ ลงสารบรรณ' : 'ทำเสร็จ', `<p class="mute" style="margin:0">${esc(l.title)}</p>${l.draft ? numFields(l) : ''}
+      <label>บันทึกงานที่ทำ (ไม่ใส่ก็ได้)<textarea name="work"></textarea></label>
       <label>ขั้นต่อไป<select name="next">${opts([['out', 'เสนอ / ส่งต่อ'], ['close', 'ปิดงาน'], ['', 'เก็บไว้ในสารบรรณก่อน']], 'out')}</select></label>`,
     d => {
       const l = letter(id); if (!l) return gone();
-      const { next, ...x } = d; Object.assign(l, x, { draft: false, done: true, doOn: '' }); dt = 'in';
-      commit('ลงสารบรรณแล้ว');
-      // ต่อด้วยแบบฟอร์มส่งหรือปิดงาน ถ้ากดยกเลิก งานก็ยังอยู่ในสารบรรณ
-      if (next) $('#dlg').addEventListener('close', () => moveForm(id, next), { once: true });
+      const { next, work, ...x } = d, was = last(l).id;
+      if (next === 'close') { // ปิดงานได้เลย ไม่ต้องกรอกอีกหน้า แก้เวลาทีหลังได้ที่เส้นเวลา
+        const at = nowAt(), moves = [...l.moves, { id: uid(), kind: 'close', createdAt: new Date().toISOString(), at, who: '', note: '' }], bad = C.checkMoves(moves, at);
+        if (bad) return bad;
+        l.moves = moves;
+      }
+      Object.assign(l, x, { draft: false, done: true, doOn: '' }); dt = 'in';
+      if (work) addLog({ docId: id, moveId: was }, work, 'ทั่วไป');
+      commit(next === 'close' ? 'ปิดงานแล้ว' : 'ลงสารบรรณแล้ว');
+      // ต่อด้วยแบบฟอร์มส่ง ถ้ากดยกเลิก งานก็ยังอยู่ในสารบรรณ
+      if (next === 'out') $('#dlg').addEventListener('close', () => moveForm(id, 'out'), { once: true });
     });
   }
   function comingForm(r) {
@@ -316,30 +329,43 @@
     const l = letter(id), m = mid && l.moves.find(x => x.id === mid); if (mid && !m) return gone();
     kind = m ? m.kind : kind; cur = ['move', id, kind, mid];
     const P = people(), prev = last(l), out = kind === 'out', v = m || { at: nowAt(), who: kind === 'in' && prev.kind === 'out' ? prev.who : '', action: ACTIONS[0] };
-    const title = m ? 'แก้ไขขั้นตอน' : out ? 'เสนอ / ส่งงาน' : kind === 'close' ? 'ปิดงาน' : 'รับงานกลับ';
-    openForm(title, `<p class="mute" style="margin:0">${esc(l.title)}</p>
+    const title = m ? esc(moveText(m)) : out ? 'เสนอ / ส่งงาน' : kind === 'close' ? 'ปิดงาน' : 'รับงานกลับ';
+    const L = m ? stepLogs(l, mid) : [], shut = kind === 'close' && !m;
+    // แตะขั้นไหนก็จดงานของขั้นนั้นได้ ส่วนการแก้ไขขั้นตอนพับไว้
+    openForm(title, `<p class="mute" style="margin:0">${esc(l.title)}${m ? ' · ' + C.fmtAt(m.at) : ''}</p>
+      ${L.length ? `<ul class="list notes">${L.map(x => `<li><button type="button" class="ev" title="แตะเพื่อแก้ไข" data-log="${esc(x.id)}"><span class="mute">${C.fmtAt(x.at)}</span><span class="pre">${esc(x.text)}</span></button></li>`).join('')}</ul>` : ''}
+      ${m || shut ? `<label>บันทึกงาน${shut ? 'ก่อนปิด (ไม่ใส่ก็ได้)' : ''}<textarea name="work"></textarea></label>` : ''}${m ? '<details><summary>แก้ไขขั้นตอนนี้</summary>' : ''}
       ${out && !m ? `<label>ส่งถึง<select name="person">${opts([...P.map(p => [p.id, pname(p)]), ['other', 'พิมพ์ชื่ออื่น…']], P[0]?.id || 'other')}</select></label>
         <div id="other"><label>ชื่อผู้รับ<input name="who"></label><label class="check"><input type="checkbox" name="keep" checked> เก็บชื่อนี้ไว้ในรายชื่อ</label></div>`
         : kind === 'close' ? '' : `<label>${out ? 'ส่งถึง' : 'รับจากใคร'}<input name="who" list="names" value="${esc(v.who)}"${out ? ' required' : ''}></label>${names()}`}
       ${out ? `<label>เพื่อ<select name="action">${opts(ACTIONS.includes(v.action) ? ACTIONS : [v.action || '', ...ACTIONS], v.action)}</select></label>` : ''}
       <label>วันเวลา${out ? 'ที่เสนอ / ส่ง' : kind === 'close' ? 'ที่ปิดงาน' : 'ที่ได้รับ'}<input name="at" type="datetime-local" required value="${v.at}"></label><div id="be" class="mute"></div>
-      <label>${kind === 'in' ? 'คำสั่งการ / เกษียน' : 'หมายเหตุ'}<textarea name="note">${esc(v.note)}</textarea></label>${kind === 'in' && !m ? `<label>จะทำวันที่ (ไม่ใส่ก็ได้)<input name="doOn" type="date" value=""></label>` : ''}`,
+      ${shut ? '' : `<label>${kind === 'in' ? 'คำสั่งการ / เกษียน' : 'หมายเหตุ'}<textarea name="note">${esc(v.note)}</textarea></label>`}${m ? '</details>' : ''}${kind === 'in' && !m ? `<label>จะทำวันที่ (ไม่ใส่ก็ได้)<input name="doOn" type="date" value=""></label>` : ''}`,
     d => {
       const l = letter(id); if (!l) return gone();
-      const x = { at: d.at.slice(0, 16), note: d.note, who: d.who || '' }; if (out) x.action = d.action;
+      const x = { at: d.at.slice(0, 16), note: d.note || '', who: d.who || '' }, nid = mid || uid(); if (out) x.action = d.action;
+      const old = m && l.moves.find(y => y.id === mid); if (m && !old) return gone();
+      const same = m && Object.keys(x).every(k => (old[k] || '') === x[k]);
+      if (same && !d.work) return;
       const p = out && !m && db.people.find(p => p.id === d.person);
       if (p) x.who = pname(p); else if (out && !x.who) return 'กรุณาใส่ชื่อผู้รับ';
-      const moves = m ? l.moves.map(y => y.id === mid ? { ...y, ...x } : y) : [...l.moves, { id: uid(), kind, createdAt: new Date().toISOString(), ...x }];
-      const bad = C.checkMoves(moves, nowAt()); if (bad) return bad;
+      const moves = m ? l.moves.map(y => y.id === mid ? { ...y, ...x } : y) : [...l.moves, { id: nid, kind, createdAt: new Date().toISOString(), ...x }];
+      const bad = !same && C.checkMoves(moves, nowAt()); if (bad) return bad;
       l.moves = moves; if (!m) { l.doOn = d.doOn || ''; if (kind === 'in') l.done = false; } // รับกลับมาคือมีงานต้องทำอีก ส่วน ออกจากมือเราแล้ว วันทำเดิมไม่ใช้ต่อ
       if (out && !m && !p && d.keep && !db.people.some(q => pname(q) === x.who)) addPerson(x.who, '');
-      commit(m ? 'แก้ไขแล้ว' : out ? `บันทึกว่าส่งถึง ${x.who} แล้ว` : kind === 'close' ? 'ปิดงานแล้ว' : 'รับกลับแล้ว อยู่ในงานที่ต้องทำ');
+      if (d.work) addLog({ docId: id, moveId: nid }, d.work, 'ทั่วไป');
+      commit(m ? (d.work ? 'บันทึกแล้ว ' + C.fmtAt(nowAt()) : 'แก้ไขแล้ว') : out ? `บันทึกว่าส่งถึง ${x.who} แล้ว` : kind === 'close' ? 'ปิดงานแล้ว' : 'รับกลับแล้ว อยู่ในงานที่ต้องทำ');
     }, m && l.moves.length > 1 && last(l).id === mid && (async () => { // ลบได้เฉพาะขั้นล่าสุด เส้นทางจะได้ไม่ขาดตอน
       if (!await ask('ลบขั้นตอนล่าสุดนี้? งานจะกลับไปอยู่ขั้นก่อนหน้า และกู้คืนขั้นนี้ไม่ได้')) return false;
       const l = letter(id); if (!l || l.moves.length < 2 || last(l).id !== mid) { gone(); return true; }
       l.moves = l.moves.slice(0, -1); commit('ลบขั้นตอนแล้ว'); return true;
     }));
     const f = $('#form'); beHint(f);
+    if (m && $('#del')) { $('#del').textContent = 'ลบขั้นตอนนี้'; f.querySelector('details').append($('#del')); }
+    f.querySelectorAll('[data-log]').forEach(b => { b.onclick = () => { // บันทึกที่พิมพ์ค้างก่อน แล้วค่อยเปิดบันทึกเก่าให้แก้
+      f.requestSubmit();
+      if (!$('#dlg').open) $('#dlg').addEventListener('close', () => { const x = find('logs', b.dataset.log); if (x) logForm(x); }, { once: true });
+    }; });
     if (f.elements.person) { const t = () => { $('#other').hidden = f.elements.person.value !== 'other'; }; f.elements.person.oninput = t; t(); }
   }
   const addPerson = (name, role) => db.people.push({ id: uid(), name, role, order: Math.max(0, ...db.people.map(p => p.order || 0)) + 1 });
@@ -465,6 +491,7 @@
     retry: () => store.retry(),
     restore: () => $('#file').click(),
   };
+  document.addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true); // ช่องที่กรอกผิดอยู่ในส่วนที่พับ ต้องเปิดให้เห็น
   document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) acts[b.dataset.act](b.dataset.id, b); });
   document.addEventListener('submit', e => {
     const f = e.target, k = f.dataset.form; if (!k) return;

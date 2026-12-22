@@ -15,7 +15,7 @@ a{color:var(--ac);text-underline-offset:3px}
 nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-width:900px;margin:0 auto}
 nav a{padding:9px 2px;min-height:44px;border-radius:4px 4px 0 0;text-decoration:none;color:#fff;background:#ffffff1f;white-space:nowrap}
 nav a[aria-current]{background:var(--paper);color:var(--ink)}
-.day{font:400 1.1rem/1.5 var(--font);margin:26px 0 6px}.list .ev{margin:0;padding-inline:0}
+.day{font:400 .92rem/1.5 var(--font);color:var(--mute);margin:16px 0 2px}.list .ev{margin:0;padding-inline:0}
 main{max-width:900px;min-height:calc(100vh - 110px);margin:0 auto;padding:32px 40px 72px;background:var(--paper);outline:0}
 #sync:not(:empty){max-width:900px;margin:0 auto;padding:10px 16px 0;background:var(--paper);color:var(--mute);text-align:center}
 /* หัวเรื่องอยู่กลางหน้าเสมอ */
@@ -43,6 +43,13 @@ input[type=checkbox]{width:22px;height:22px;margin:3px 0 0;accent-color:var(--ac
 .done{text-decoration:line-through;color:var(--mute)}
 .empty{padding:28px 16px;border-block:1px solid var(--line);color:var(--mute);margin:0;text-align:center;text-wrap:balance}
 .note{border-block:1px solid var(--red);padding:10px;margin:0 0 20px;text-align:center}
+/* แถวบางในหน้างานที่ต้องทำ: ตัวเล็ก ไม่เกินสองบรรทัด */
+.tick{flex:none;display:grid;place-content:start center;cursor:pointer}
+.slim{border-width:1px;border-color:var(--line)}.slim>li{padding:0;gap:4px;align-items:center;min-height:36px;font-size:.95rem;line-height:1.5}
+.slim .grow{margin:0 0 4px;padding:5px 0 0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.slim .grow>div{display:inline}
+.slim a{text-decoration:none}.slim .mute,.slim .when{font-size:.85rem}.slim .tag{font-size:.78rem;line-height:1.35;padding:0 5px}
+.slim .tick{align-self:stretch;place-content:center;width:36px;margin-left:-8px}.slim input[type=checkbox]{width:17px;height:17px;margin:0}
+.slim button.link{min-height:36px;padding:0 4px;font-size:.85rem;white-space:nowrap}
 /* ช่องกรอก */
 label{display:block;font-size:.95rem;color:var(--mute)}
 input:not([type=checkbox]),select,textarea{display:block;width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-bottom-color:var(--ink);border-radius:2px;padding:8px 10px;min-height:44px;min-width:0}
@@ -84,7 +91,7 @@ dialog::backdrop{background:#0009}dialog form{display:grid;gap:14px}dialog h1{te
 .ev{grid-row:1;grid-column:3}.tl>.in>.ev{grid-column:1;text-align:right}.ev strong{display:block;font-size:1.1rem;line-height:1.5}
 .tl>.close>.ev,.tl>.nowli>.ev{grid-column:1/-1;grid-row:2;text-align:center;background:var(--paper);justify-self:center;padding:2px 14px}
 .nowli>div.ev{margin:0 -8px}.tl>.nowli{background:var(--paper);padding-top:0}.nowli>.dot{border-style:dashed;width:18px;height:18px}
-button.ev{border:0;padding:3px 8px;margin:0 -8px;min-height:44px;align-self:start;text-align:left}button.ev>span{display:block}.notes{margin-top:12px}.notes .ev{flex:1;margin:0;padding-inline:0}
+button.ev{border:0;padding:3px 8px;margin:0 -8px;min-height:44px;align-self:start;text-align:left}.tl button.ev>span,.notes button.ev>span{display:block}.slim button.ev{min-height:0;margin:0 0 4px;padding:5px 0 0}dialog .notes{border-width:1px;border-color:var(--line);margin:0}dialog .notes>li{padding:4px 0}dialog details>label,dialog details>.two{margin-top:12px}.notes{margin-top:12px}.notes .ev{flex:1;margin:0;padding-inline:0}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:2px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}#toast.on{opacity:1}
 @media(max-width:640px){
 main{padding:24px 16px 64px}.brand{font-size:1.25rem}

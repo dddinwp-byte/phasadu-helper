@@ -139,7 +139,7 @@
         [l.docNo, l.regNo, l.from, l.urgency, l.note].every(opt) && Array.isArray(l.moves) && l.moves.length > 0 &&
         l.moves.every(m => m && id(m.id) && ['in', 'out', 'close'].includes(m.kind) && at(m.at) && made(m.createdAt) && [m.who, m.action, m.note].every(opt))) &&
       (x.holidays == null || (Array.isArray(x.holidays) && x.holidays.every(h => h && date(h.id) && str(h.name)))) &&
-      [...x.jobs, ...x.logs, ...x.reminders].every(i => i && made(i.deletedAt) && link(i.docId)) &&
+      [...x.jobs, ...x.logs, ...x.reminders].every(i => i && made(i.deletedAt) && link(i.docId) && link(i.moveId)) &&
       x.jobs.every(j => j && id(j.id) && str(j.createdAt) && made(j.createdAt) && str(j.name) && Array.isArray(j.checklist) && j.checklist.every(c => c && id(c.id) && str(c.text) && made(c.deletedAt))) &&
       x.logs.every(l => l && id(l.id) && made(l.createdAt) && link(l.jobId) && str(l.text) && str(l.at) && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(l.at)) &&
       x.reminders.every(r => r && id(r.id) && link(r.jobId) && str(r.title) && date(r.date) &&
