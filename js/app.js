@@ -87,7 +87,7 @@
     return n >= 7 ? 'overdue' : n >= 3 ? 'soon' : '';
   }
   const place = l => { const m = last(l); return m.kind === 'in' ? `อยู่กับเรา ${since(l)}` : m.kind === 'out' ? `อยู่ที่ ${m.who} ${since(l)}` : 'ปิดเรื่องแล้ว'; };
-  // หน้าจอไม่บอกระยะเวลา ใช้แค่สีของวันที่เตือนเรื่องที่ค้างนาน (ตัวเลขเต็มอยู่ในไฟล์ CSV)
+  // หน้าจอไม่บอกระยะเวลา ใช้แค่สีของชื่อเรื่องเตือนเรื่องที่ค้างนาน (ตัวเลขเต็มอยู่ในไฟล์ CSV)
   const whereNow = l => { const m = last(l); return m.kind === 'out' ? `อยู่ที่ ${m.who}` : m.kind === 'close' ? 'ปิดเรื่องแล้ว' : ''; };
   const urgent = l => l.urgency && l.urgency !== 'ปกติ' ? ` <span class="tag hot">${esc(l.urgency)}</span>` : '';
   // เรื่องเดินผ่านใครมาบ้าง เช่น หัวหน้าฝ่าย › เรา › ผอ.
@@ -99,8 +99,8 @@
   function letterItem(l) {
     const m = last(l), k = m.kind;
     return `<li><div class="no"><span class="lbl">เลขรับ</span>${esc(l.regNo || '–').replace(/\//g, '/<wbr>')}</div>
-      <div>${docLink(l.id)}${urgent(l)}<div class="mute">${[l.docNo, l.from && 'จาก ' + l.from].filter(Boolean).map(esc).join(' · ')}</div>${l.moves.length > 1 || l.moves[0].who ? `<div class="mute">${esc(route(l))}</div>` : ''}</div>
-      <div class="st">${whereNow(l) ? `<span>${esc(whereNow(l))}</span>` : ''}<span class="${age(l)}">${k === 'in' ? 'รับ' : k === 'out' ? 'ส่ง' : 'ปิด'} ${C.fmtAt(m.at)}</span></div>
+      <div><span class="${age(l)}">${docLink(l.id)}</span>${urgent(l)}<div class="mute">${[l.docNo, l.from && 'จาก ' + l.from].filter(Boolean).map(esc).join(' · ')}</div>${l.moves.length > 1 || l.moves[0].who ? `<div class="mute">${esc(route(l))}</div>` : ''}</div>
+      <div class="st">${whereNow(l) ? `<span>${esc(whereNow(l))}</span>` : ''}${k === 'in' ? '' : `<span>${k === 'out' ? 'ส่ง' : 'ปิด'} ${C.fmtAt(m.at)}</span>`}</div>
       <div class="go">${k === 'in' ? btn('let-send', l.id, 'เสนอ / ส่ง', '') : k === 'out' ? btn('let-recv', l.id, 'รับกลับ', '') : ''}</div></li>`;
   }
   const byAge = (a, b) => last(a).at.localeCompare(last(b).at);
@@ -279,11 +279,12 @@
   // ---------- แบบฟอร์ม ----------
   function openForm(title, body, onSave, onDelete) {
     const f = $('#form');
-    f.innerHTML = `<h1>${title}</h1>${body}<p id="err" class="danger" role="alert"></p><div class="end">${onDelete ? '<button type="button" class="link danger" id="del" style="margin-right:auto">ลบ</button>' : ''}<button type="button" id="cancel">ยกเลิก</button><button class="pri">บันทึก</button></div>`;
+    f.innerHTML = `<h1 tabindex="-1" autofocus>${title}</h1>${body}<p id="err" class="danger" role="alert"></p><div class="end">${onDelete ? '<button type="button" class="link danger" id="del" style="margin-right:auto">ลบ</button>' : ''}<button type="button" id="cancel">ยกเลิก</button><button class="pri">บันทึก</button></div>`;
     f.onsubmit = e => { e.preventDefault(); const d = Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, v.trim()])); const err = onSave(d); if (typeof err === 'string') { $('#err').textContent = err; return; } $('#dlg').close(); };
     $('#cancel').onclick = () => $('#dlg').close();
     if (onDelete) $('#del').onclick = async () => { if (await onDelete()) $('#dlg').close(); };
     $('#dlg').showModal();
+    f.querySelector('h1').focus(); // ไม่โฟกัสช่องแรก มือถือจะได้ไม่เด้งตัวเลือกหรือแป้นพิมพ์เอง
   }
   const gone = () => toast('รายการนี้ถูกลบจากอีกเครื่องแล้ว');
   function jobForm(j) {

@@ -29,7 +29,7 @@ button:hover{background:var(--soft)}
 button.pri{background:var(--ac);border-color:var(--ac);color:var(--on)}
 button.link{border:0;background:none;color:var(--mute);padding:6px 8px}button.link:hover{color:var(--ink);text-decoration:underline}
 .danger{color:var(--red)!important}button.danger:not(.link){border-color:var(--red)}
-:focus-visible{outline:3px solid var(--stamp);outline-offset:2px}
+:focus-visible{outline:3px solid var(--stamp);outline-offset:2px}main:focus-visible,h1:focus-visible{outline:0}
 /* รายการแบบเส้นบรรทัด */
 .list{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
 .list>li{display:flex;gap:12px;align-items:flex-start;padding:12px 4px}.list>li+li{border-top:1px solid var(--line)}
@@ -63,6 +63,7 @@ dialog::backdrop{background:#0009}dialog form{display:grid;gap:14px}dialog h1{te
 .reg .st,.reghead>:nth-child(3){border-left:1px solid var(--line);text-align:center}.reg .st span{display:block;text-wrap:balance}
 .reg .go{display:grid;place-content:center;padding-inline:0}.reg .go button{min-width:104px;padding-inline:8px}
 .lbl{display:none}
+@media(max-width:640px){.reg .st:empty{display:none}}
 /* หน้าหนังสือ */
 .sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:center;margin-bottom:24px}
 .sheet dl{align-content:center}
@@ -70,7 +71,7 @@ dialog::backdrop{background:#0009}dialog form{display:grid;gap:14px}dialog h1{te
 .stamp b{display:block;text-align:center;font:400 1.05rem/1.5 var(--font)}.stamp dt{color:inherit}.stamp dd{border-bottom:1px dotted;text-align:center}
 /* ระยะเวลาเป็นข้อมูลรอง: ตัวเล็ก สีจาง ไม่มีกรอบ */
 .now{display:grid;gap:8px;text-align:center}.reg .st{font-size:.88rem;color:var(--mute)}
-.reg .st .overdue{color:var(--red)}.reg .st .soon{color:var(--amb)}
+.overdue>a{color:var(--red)}.soon>a{color:var(--amb)}
 .now .row{justify-content:center}.now .row button{min-width:150px}
 /* เส้นเวลา: ซ้ายอยู่กับเรา ขวาอยู่กับผู้อื่น */
 .sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));text-align:center}
