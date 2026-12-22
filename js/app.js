@@ -156,11 +156,16 @@
   }
   const backLink = () => { const p = from.startsWith('proj-') && project(from.slice(5)); return p ? [from, p.name] : { todo: ['todo', 'งาน'], docs: ['docs', 'ทะเบียนสารบรรณ'] }[from] || ['projects', 'โครงการ']; };
   const moveText = m => m.kind === 'in' ? (m.who ? `รับจาก ${m.who}` : 'ตั้งเรื่องเอง') : m.kind === 'out' ? `ส่งถึง ${m.who}${m.action ? ' ' + m.action : ''}` : 'ปิดงาน';
+  // ขั้นปิดงานโชว์ข้อความที่บันทึกไว้เลย เรียงเก่าไปใหม่ตามเส้นเวลา ขั้นอื่นบอกแค่จำนวน แตะเข้าไปอ่าน
+  const step = (l, m) => {
+    const L = stepLogs(l, m.id), shut = m.kind === 'close';
+    return entry('move-edit', m.id, l, moveText(m), '', !shut && L.length ? `จดไว้ ${L.length}` : '', [m.note, ...(shut ? L.map(x => x.text).reverse() : [])].filter(Boolean).join('\n'), fixText(m));
+  };
   const entry = (act, id, l, title, at, tag, text, fix) => `<button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="${act}" data-id="${esc(id)}" data-job="${esc(l.id)}">${title ? `<strong>${esc(title)}</strong>` : ''}${fix ? `<span class="fix">${esc(fix)}</span>` : ''}${at || tag ? `<span class="mute">${[at && `<time>${C.fmtAt(at)}</time>`, esc(tag)].filter(Boolean).join(' · ')}</span>` : ''}${text ? `<span class="pre">${esc(text)}</span>` : ''}</button>`;
   // วงทึบคือขั้นที่ผ่านไปแล้ว วงกลวงคือขั้นล่าสุดของงานที่ยังไม่ปิด
   // เส้นเวลาบอกแค่ลำดับ วันเวลาของแต่ละขั้นอยู่ในหน้าต่างที่แตะเปิด
   const vTimeline = l => `<h2>เส้นเวลา</h2><div class="sides" aria-hidden="true"><span>เรา</span><span>ผู้อื่น</span></div>
-      <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}${m === last(l) && m.kind !== 'close' ? ' cur' : ''}"><span class="dot" aria-hidden="true">${i + 1}</span>${entry('move-edit', m.id, l, moveText(m), '', stepLogs(l, m.id).length ? `จดไว้ ${stepLogs(l, m.id).length}` : '', m.note, fixText(m))}</li>`).join('')}</ol>`;
+      <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}${m === last(l) && m.kind !== 'close' ? ' cur' : ''}"><span class="dot" aria-hidden="true">${i + 1}</span>${step(l, m)}</li>`).join('')}</ol>`;
   // บันทึกและเตือนความจำของงานพับรวมกันในหัวข้อเดียว แตะเพื่อเปิด ไม่ขึ้นเส้นเวลา
   let notesFor = '';
   function vNotes(l) {
