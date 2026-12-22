@@ -75,10 +75,10 @@
   const today = () => C.ymd(new Date());
   const filed = () => live('letters').filter(l => !l.draft);
   const TODO = {
-    in: ['เข้ามาแล้ว', 'ไม่มีงานค้างอยู่กับเรา', () => live('letters').filter(l => last(l).kind === 'in' && !l.done), l => last(l).at],
-    now: ['ทำวันนี้', 'ยังไม่ได้กำหนดงานที่จะทำวันนี้ กดกำหนดวันที่งานในช่องเข้ามาแล้ว', () => TODO.in[2]().filter(l => l.doOn && l.doOn <= today()), l => l.doOn],
-    later: ['ทำวันหน้า', 'ยังไม่ได้กำหนดงานที่จะทำวันหน้า กดกำหนดวันที่งานในช่องเข้ามาแล้ว', () => TODO.in[2]().filter(l => l.doOn > today()), l => l.doOn],
-    soon: ['กำลังจะมา', 'ยังไม่มีงานที่กำลังจะมา', () => live('reminders').filter(r => r.coming), r => r.date],
+    in: ['งาน', () => live('letters').filter(l => last(l).kind === 'in' && !l.done), l => last(l).at],
+    now: ['ทำวันนี้', () => TODO.in[1]().filter(l => l.doOn && l.doOn <= today()), l => l.doOn],
+    later: ['อนาคต', () => TODO.in[1]().filter(l => l.doOn > today()), l => l.doOn],
+    soon: ['กำลังจะมา', () => live('reminders').filter(r => r.coming), r => r.date],
   };
   const tick = (act, id, label, on) => `<label class="tick"><input type="checkbox" data-act="${act}" data-id="${esc(id)}" aria-label="${esc(label)}"${on ? ' checked' : ''}></label>`;
   const short = d => C.fmtDate(d).split(' ').slice(1, d.slice(0, 4) === today().slice(0, 4) ? 3 : 4).join(' ');
@@ -88,12 +88,12 @@
   }
   const comingItem = r => `<li><button type="button" class="ev grow" title="แตะเพื่อแก้ไข" data-act="soon-edit" data-id="${esc(r.id)}">${esc(r.title)} <span class="mute">${esc([r.who, r.note].filter(Boolean).join(' · '))}</span></button>${btn('soon-got', r.id, 'รับงาน')}</li>`;
   function vTodo() {
-    const d0 = today(), [, none, list, at] = TODO[tk], G = C.byDay(list(), at);
+    const d0 = today(), [, list, at] = TODO[tk], G = C.byDay(list(), at);
     const near = d => ({ [d0]: 'วันนี้', [C.addDays(d0, -1)]: 'เมื่อวาน', [C.addDays(d0, 1)]: 'พรุ่งนี้' }[d]), late = d => tk !== 'in' && d < d0;
     const due = live('reminders').filter(r => !r.coming && !r.doneAt && C.bucket(r, new Date()) !== 'later').sort(C.byDue);
-    return `<div class="head"><div><h1>งานที่ต้องทำ</h1><div class="mute">${C.fmtLong(d0)}</div></div>${btn('let-new', '', 'รับงาน/เพิ่มงาน', 'pri')}</div>
-      <div class="segs filters" role="group" aria-label="เลือกดูงาน">${Object.entries(TODO).map(([k, x]) => `<button type="button" class="seg" data-act="todo-tab" data-id="${k}" aria-pressed="${tk === k}"><b>${x[2]().length}</b>${x[0]}</button>`).join('')}</div>
-      ${G.map(([d, L]) => `<h3 class="day${late(d) ? ' overdue' : ''}">${C.fmtLong(d)}${late(d) ? ' · เลยกำหนด' : near(d) ? ` · ${near(d)}` : ''}</h3><ul class="list slim">${L.map(tk === 'soon' ? comingItem : todoItem).join('')}</ul>`).join('') || `<p class="empty">${none}</p>`}
+    return `<div class="head"><div><h1 class="sr">งานที่ต้องทำ</h1><div class="mute">${C.fmtLong(d0)}</div></div>${btn('let-new', '', 'รับงาน/เพิ่มงาน', 'pri')}</div>
+      <div class="segs filters" role="group" aria-label="เลือกดูงาน">${Object.entries(TODO).map(([k, x]) => `<button type="button" class="seg" data-act="todo-tab" data-id="${k}" aria-pressed="${tk === k}"><b>${x[1]().length}</b>${x[0]}</button>`).join('')}</div>
+      ${G.map(([d, L]) => `<h3 class="day${late(d) ? ' overdue' : ''}">${C.fmtLong(d)}${late(d) ? ' · เลยกำหนด' : near(d) ? ` · ${near(d)}` : ''}</h3><ul class="list slim">${L.map(tk === 'soon' ? comingItem : todoItem).join('')}</ul>`).join('')}
       ${tk === 'soon' ? `<p class="under">${btn('soon-new', '', 'เพิ่มงานที่กำลังจะมา', '')}</p>` : ''}
       ${due.length ? `<h2>เตือนความจำ (${due.length})</h2><ul class="list slim">${due.map(r => remItem(r, true)).join('')}</ul>` : ''}`;
   }
