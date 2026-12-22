@@ -111,18 +111,22 @@ main{padding:26px 16px 64px}
 #ver{text-align:center}#ver p{margin:0 0 12px}.gate #ver{margin-top:44px}
 /* หน้าใส่รหัสสมุด */
 .gate nav,.gate .more{display:none}.gate .top{display:block;padding:18px 16px 0}.gate .brand{display:inline-block}.gate .row{justify-content:center}.code{margin:0 0 18px;padding:18px 10px;border:3px double var(--stamp);border-radius:8px;color:var(--stamp);text-align:center;font-size:1.25rem;letter-spacing:.04em;user-select:all}
-/* จอ PC: แถบบนแถวเดียว รายการซ้าย รายละเอียดขวา */
-.hint{margin:0;padding:32vh 0 0;text-align:center;color:var(--mute)}
+/* จอ PC: สมุดกางสองหน้าเท่ากันกลางจอ รายการหน้าซ้าย รายละเอียดหน้าขวา สันสมุดตรงกับกลางแท็บ */
+.hint{margin:0;padding:30vh 0 0;text-align:center;color:var(--mute)}
 @media screen and (min-width:1000px){
 html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}
-.top{flex:none;grid-template-columns:1fr minmax(0,440px) 1fr;padding:12px 28px 0}
+.top{flex:none;grid-template-columns:minmax(0,370px) 440px minmax(0,370px);padding:12px 28px 0}
 .more{justify-self:end}
 #sync:not(:empty){flex:none;width:100%;padding-bottom:10px}
-main{flex:1;min-height:0;width:100%;max-width:none;padding:0 28px;overflow:auto}.solo{max-width:760px;margin:0 auto;padding:34px 0 72px}
-main.split{display:grid;grid-template-columns:minmax(380px,430px) minmax(0,1fr);padding:0;overflow:hidden}
-.pane{min-width:0;overflow:auto;overscroll-behavior:contain;padding:0 28px}#left{padding-block:30px 60px;border-right:1px solid var(--line)}
-#right .back{display:none}#left .head{margin-bottom:20px}
-.reg>li.sel{border-color:var(--ac);background:var(--soft)}.slim>li.sel{background:var(--soft);margin-inline:-14px;padding-inline:14px}.slim>li.sel:first-child{border-radius:15px 15px 0 0}.slim>li.sel:last-child{border-radius:0 0 15px 15px}.slim>li.sel:only-child{border-radius:15px}
+main{flex:1;min-height:0;width:100%;max-width:none;padding:24px 28px 28px;overflow:auto}
+.solo{max-width:680px;margin:0 auto}main:not(.split)>.solo,main.split{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 1px 2px #1b243614,0 14px 40px #1b243614}
+main:not(.split)>.solo{padding:34px 44px 48px}
+main.split{flex:0 1 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(1180px,100% - 56px);height:calc(100% - 48px);margin:24px auto;padding:0;overflow:hidden}
+.pane{min-width:0;overflow:auto;overscroll-behavior:contain;padding:34px 40px 48px;scrollbar-width:thin}
+#left{border-right:1px solid var(--line);background:linear-gradient(to left,#1b24360d,transparent 28px)}#right{background:linear-gradient(to right,#1b24360d,transparent 28px)}
+#right .back{display:none}.split .list:not(.reg),.reg>li,main .note{background:var(--page);box-shadow:none}.tl>.close>.ev,.tl>.nowli>.ev,.tl>.nowli{background:var(--card)}
+.sheet{grid-template-columns:minmax(0,1fr);gap:18px}.sheet .stamp{order:-1;transform:none}
+.reg>li.sel,.slim>li.sel{background:light-dark(var(--well),var(--soft))}.tl .dot{box-shadow:0 0 0 4px var(--card)}.tl>li:not(.in)>.dot{background:var(--card)}.reg>li.sel{border-color:var(--ac)}.slim>li.sel{margin-inline:-14px;padding-inline:14px}.slim>li.sel:first-child{border-radius:15px 15px 0 0}.slim>li.sel:last-child{border-radius:0 0 15px 15px}.slim>li.sel:only-child{border-radius:15px}
 #toast{bottom:28px}
 }
 /* จอสัมผัสไม่มี hover สีจะได้ไม่ค้างหลังแตะ */
