@@ -86,3 +86,8 @@ test('ไฟล์สำรอง: หนังสือที่เส้นท
   assert.throws(() => C.checkBackup({ ...C.empty(), letters: [{ ...l, moves: [{ id: 'm', kind: 'x', at: '2026-12-22T09:00' }] }] }));
   const { letters, people, ...old } = C.empty(); assert.deepEqual(C.checkBackup(old).letters, []);
 });
+test('รายการงานแยกตามวัน เก่าไปใหม่ และวันที่แบบเต็ม', () => {
+  const L = [{ i: 'c', at: '2027-01-01T08:00' }, { i: 'b', at: '2026-12-22T15:00' }, { i: 'a', at: '2026-12-22T09:00' }];
+  assert.deepEqual(C.byDay(L, x => x.at).map(([d, x]) => d + x.map(y => y.i).join('')), ['2026-12-22ab', '2027-01-01c']);
+  assert.equal(C.fmtLong('2026-12-22'), 'วันอังคารที่ 22 ธันวาคม 2569');
+});

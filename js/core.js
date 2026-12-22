@@ -32,6 +32,15 @@
     ['10-23', 'วันปิยมหาราช'], ['12-05', 'วันพ่อแห่งชาติ'], ['12-10', 'วันรัฐธรรมนูญ'], ['12-31', 'วันสิ้นปี']];
   const fixedHolidays = year => FIXED.map(([d, name]) => ({ id: `${year}-${d}`, name }));
   const fmtDate = s => { const d = parse(s); return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear() + 543}`; };
+  const LONG_DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+  const LONG_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+  const fmtLong = s => { const d = parse(s); return `วัน${LONG_DAYS[d.getDay()]}ที่ ${d.getDate()} ${LONG_MONTHS[d.getMonth()]} ${d.getFullYear() + 543}`; };
+  // จัดกลุ่มตามวันที่ เก่าไปใหม่ ในวันเดียวกันเรียงตามเวลา
+  function byDay(items, at) {
+    const m = new Map();
+    for (const x of items.slice().sort((a, b) => at(a).localeCompare(at(b)) || (a.createdAt || '').localeCompare(b.createdAt || ''))) { const d = at(x).slice(0, 10); if (!m.has(d)) m.set(d, []); m.get(d).push(x); }
+    return [...m];
+  }
   const fmtDue = r => fmtDate(r.date) + (r.time ? ` ${r.time} น.` : '');
   const fmtAt = at => `${fmtDate(at.slice(0, 10))} ${at.slice(11, 16)} น.`;
 
@@ -126,7 +135,7 @@
     const list = (v, f) => v == null || (Array.isArray(v) && v.every(i => i && f(i)));
     const ok = x && x.version === 1 && [x.jobs, x.logs, x.reminders].every(Array.isArray) &&
       list(x.people, p => id(p.id) && str(p.name) && opt(p.role)) &&
-      list(x.letters, l => id(l.id) && str(l.title) && str(l.createdAt) && made(l.createdAt) && made(l.deletedAt) && link(l.jobId) && (!l.docDate || date(l.docDate)) &&
+      list(x.letters, l => id(l.id) && str(l.title) && str(l.createdAt) && made(l.createdAt) && made(l.deletedAt) && link(l.jobId) && (!l.docDate || date(l.docDate)) && (!l.doOn || date(l.doOn)) &&
         [l.docNo, l.regNo, l.from, l.urgency, l.note].every(opt) && Array.isArray(l.moves) && l.moves.length > 0 &&
         l.moves.every(m => m && id(m.id) && ['in', 'out', 'close'].includes(m.kind) && at(m.at) && made(m.createdAt) && [m.who, m.action, m.note].every(opt))) &&
       (x.holidays == null || (Array.isArray(x.holidays) && x.holidays.every(h => h && date(h.id) && str(h.name)))) &&
@@ -135,12 +144,12 @@
       x.logs.every(l => l && id(l.id) && made(l.createdAt) && link(l.jobId) && str(l.text) && str(l.at) && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(l.at)) &&
       x.reminders.every(r => r && id(r.id) && link(r.jobId) && str(r.title) && date(r.date) &&
         (!r.time || /^\d\d:\d\d$/.test(r.time)) && ['', 'monthly', 'yearly'].includes(r.repeat || '') &&
-        (r.lead == null || Number.isInteger(r.lead)));
+        (r.lead == null || Number.isInteger(r.lead)) && opt(r.who) && opt(r.note));
     if (!ok) throw new Error('ไฟล์นี้ไม่ใช่ไฟล์สำรองของแอป หรือไฟล์เสียหาย');
     return Object.assign(empty(), x, { holidays: x.holidays || [], letters: x.letters || [], people: x.people || [] });
   }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const api = { segments, totalMin, totalText, heldText, checkMoves, isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
+  const api = { fmtLong, byDay, segments, totalMin, totalText, heldText, checkMoves, isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(this);
