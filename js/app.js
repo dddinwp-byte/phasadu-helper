@@ -226,16 +226,26 @@
     } else if (st.status === 'lost') { el.className = 'danger'; el.textContent = 'การเชื่อมต่อข้อมูลหลุด กรุณาโหลดหน้านี้ใหม่'; }
     else if (st.saving) el.textContent = 'กำลังบันทึก…';
   }
+  // จอ PC: รายการอยู่ซ้าย รายละเอียดงานอยู่ขวา แต่ละฝั่งเลื่อนแยกกัน
+  const wide = matchMedia('(min-width:1000px)');
+  const markRow = () => { for (const a of document.querySelectorAll('#left li a[href^="#doc-"]')) { if (a.closest('.mute')) continue; // ลิงก์ในเตือนความจำไม่ใช่แถวของงาน
+    const on = a.hash === location.hash; a.closest('li').classList.toggle('sel', on); if (on) a.setAttribute('aria-current', 'true'); } };
+  let shown = {};
   function render() {
     late = false;
     const h = location.hash.slice(1), id = h.startsWith('doc-') ? h.slice(4) : '', V = { todo: vTodo, docs: vDocs, people: vPeople, data: vData, trash: vTrash, holidays: vHolidays }, name = id ? 'docs' : Object.hasOwn(V, h) ? h : 'todo';
     if (!id && (name === 'todo' || name === 'docs')) from = name;
-    const tab = id ? from : name;
-    const f = document.activeElement?.closest?.('#view [data-act]'), sel = f && `[data-act="${f.dataset.act}"][data-id="${CSS.escape(f.dataset.id || '')}"]`;
-    keep(); page = id || name;
-    $('#view').innerHTML = WAIT[st.status] ? `<p class="empty">${WAIT[st.status]}</p>` : id ? vDoc(id) : V[name]();
+    const split = wide.matches && !WAIT[st.status] && (id || name === from);
+    if (split && id && !page) { const l = letter(id); if (l && (l.done || last(l).kind !== 'in')) from = 'docs'; } // เปิดลิงก์ของงานตรงๆ ให้ฝั่งซ้ายเป็นรายการที่มีงานนั้น
+    const tab = id ? from : name, now = { left: from, right: id }, top = Object.fromEntries(['left', 'right'].map(k => [k, shown[k] === now[k] && $('#' + k)?.scrollTop || 0]));
+    const f = document.activeElement?.closest?.('#view [data-act]'), sel = f && `${f.closest('.pane') ? `#${f.closest('.pane').id} ` : ''}[data-act="${f.dataset.act}"][data-id="${CSS.escape(f.dataset.id || '')}"]`;
+    keep(); if (!WAIT[st.status]) page = id || name;
+    const body = WAIT[st.status] ? `<p class="empty">${WAIT[st.status]}</p>` : id ? vDoc(id) : V[name]();
+    $('#view').className = split ? 'split' : '';
+    $('#view').innerHTML = split ? `<section class="pane" id="left" aria-label="รายการ">${id ? V[from]() : body}</section><section class="pane" id="right" aria-label="รายละเอียดงาน"><div class="solo">${id ? body : '<p class="hint">เลือกงานทางซ้ายเพื่อดูรายละเอียด</p>'}</div></section>` : `<div class="solo">${body}</div>`;
+    shown = split ? now : {}; if (split) { $('#left').scrollTop = top.left; $('#right').scrollTop = top.right; markRow(); }
     for (const e of fields()) { const v = drafts[page]?.[fkey(e)]; if (v) { e.value = v; if (e.selectedIndex === -1) e.selectedIndex = 0; } }
-    if (sel) $('#view ' + sel)?.focus({ preventScroll: true });
+    if (sel) $(sel.startsWith('#') ? sel : '#view ' + sel)?.focus({ preventScroll: true });
     document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   }
 
@@ -495,7 +505,7 @@
     else { addLog({ docId: d.get('docId') }, text, d.get('type')); commit('บันทึกแล้ว ' + C.fmtAt(nowAt())); }
   });
   document.addEventListener('input', e => {
-    if (e.target.dataset.q) { dq = e.target.value; $('#rows').innerHTML = docRows(); }
+    if (e.target.dataset.q) { dq = e.target.value; $('#rows').innerHTML = docRows(); markRow(); }
   });
   document.addEventListener('change', async e => {
     if (e.target.id !== 'file' || !e.target.files[0]) return;
@@ -505,9 +515,10 @@
     } catch (err) { toast(err instanceof SyntaxError ? 'อ่านไฟล์ไม่ได้ กรุณาเลือกไฟล์สำรองนามสกุล .json' : err.message); }
     e.target.value = '';
   });
-  window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
+  window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); if (!$('#left')) $('#view').scrollTop = 0; });
   // ข้อมูลจากอีกเครื่องเข้ามา: ถ้ากำลังพิมพ์อยู่ รอให้พิมพ์เสร็จก่อนค่อยวาดหน้าใหม่
   const refresh = () => { if (typing()) late = true; else render(); };
+  wide.addEventListener('change', refresh);
   document.addEventListener('focusout', () => setTimeout(() => { if (late && !typing()) render(); }, 600));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && st.status === 'ready') refresh(); });
   window.addEventListener('beforeunload', e => { if (st.saving || (online && st.failed)) e.preventDefault(); });
