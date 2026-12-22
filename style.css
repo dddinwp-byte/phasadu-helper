@@ -55,6 +55,8 @@ input[type=checkbox]{width:22px;height:22px;margin:3px 0 0;accent-color:var(--ac
 /* ช่องกรอก */
 label{display:block;font-size:.95rem;color:var(--mute)}
 input:not([type=checkbox]),select,textarea{display:block;width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:44px;min-width:0}
+/* ช่องวันที่บน iPhone กว้างและสูงเกินช่องอื่น ปรับให้เท่ากัน */
+input:not([type=checkbox]),select{height:46px}input:is([type=date],[type=time],[type=datetime-local]){-webkit-appearance:none;appearance:none;max-width:100%}input::-webkit-date-and-time-value{text-align:left;margin:0}
 input:not([type=checkbox]):focus,select:focus,textarea:focus{outline:2px solid var(--stamp);outline-offset:-1px}::placeholder{color:var(--mute);opacity:.8}
 textarea{min-height:96px;resize:vertical;line-height:30px;padding-block:3px;background:repeating-linear-gradient(transparent 0 29px,var(--line) 29px 30px) local 0 3px var(--card)}
 .quick{display:grid;gap:10px;margin-bottom:20px}.quick .row>*{flex:1 1 150px}.quick .row>button{flex:0 0 auto}

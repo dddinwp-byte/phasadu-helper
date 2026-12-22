@@ -355,7 +355,8 @@
     const id = l && l.id, soon = !l && soonId && find('reminders', soonId); cur = ['let', id, soonId];
     const v = l || (soon ? { title: soon.title, note: soon.note } : {});
     openForm(l ? 'แก้ไขงาน' : soonId ? 'รับงาน' : 'รับงาน/เพิ่มงาน', `<label>เรื่อง<input name="title" required value="${esc(v.title)}" placeholder="เช่น ขออนุมัติจัดซื้อวัสดุสำนักงาน"></label>
-      ${l ? '' : `<div class="two"><label>วันเวลาที่ได้รับ<input name="at" type="datetime-local" required value="${nowAt()}"></label><label>รับจากใคร / ใครแทงมา<input name="who" list="names" value="${esc(soon?.who)}" placeholder="ว่างไว้ถ้าตั้งเรื่องเอง"></label></div>${names()}<div id="be" class="mute"></div>
+      ${l ? '' : `<label>รับจากใคร<input name="who" list="names" value="${esc(soon?.who)}" placeholder="ว่างไว้ถ้าตั้งเรื่องเอง"></label>${names()}
+      <label>วันเวลาที่ได้รับ<input name="at" type="datetime-local" required value="${nowAt()}"></label><div id="be" class="mute"></div>
       <label>คำสั่งการ / เกษียนที่แทงมา<textarea name="mnote"></textarea></label>`}
       <div class="two"><label>จะทำวันที่ (ไม่ใส่ก็ได้)<input name="doOn" type="date" value="${esc(v.doOn)}"></label><label>ความเร่งด่วน<select name="urgency">${opts(URGENCY, v.urgency)}</select></label></div>
       <details${(l && !l.draft) || v.regNo || v.docNo || v.docDate || v.from || v.note ? ' open' : ''}><summary>เลขหนังสือ / หมายเหตุ (ใส่ทีหลังได้)</summary>${numFields(v)}
