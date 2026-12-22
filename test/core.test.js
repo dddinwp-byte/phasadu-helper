@@ -84,6 +84,8 @@ test('ไฟล์สำรอง: หนังสือที่เส้นท
   assert.equal(C.checkBackup({ ...C.empty(), letters: [l] }).letters.length, 1);
   assert.throws(() => C.checkBackup({ ...C.empty(), letters: [{ ...l, moves: [] }] }));
   assert.throws(() => C.checkBackup({ ...C.empty(), letters: [{ ...l, moves: [{ id: 'm', kind: 'x', at: '2026-12-22T09:00' }] }] }));
+  const fix = v => C.checkBackup({ ...C.empty(), letters: [{ ...l, moves: [...l.moves, { id: 'n', kind: 'in', at: '2026-12-22T10:00', fix: v }] }] });
+  assert.equal(fix('คำผิด').letters[0].moves[1].fix, 'คำผิด'); assert.throws(() => fix({ x: 1 }));
   const { letters, people, ...old } = C.empty(); assert.deepEqual(C.checkBackup(old).letters, []);
 });
 test('รายการงานแยกตามวัน เก่าไปใหม่ และวันที่แบบเต็ม', () => {

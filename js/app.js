@@ -92,7 +92,8 @@
   const tick = (act, id, label, on) => `<label class="tick"><input type="checkbox" data-act="${act}" data-id="${esc(id)}" aria-label="${esc(label)}"${on ? ' checked' : ''}></label>`;
   // แถวงานบอกแค่เรื่องกับชื่อคนที่ส่งมา วันเวลาอยู่ในหน้างาน ปุ่ม "วันนี้" เลือกงานมาทำวันนี้ วันอื่นกำหนดได้ที่ "แก้ไขข้อมูลงาน"
   const planned = l => !!l.doOn && l.doOn <= today(), later = {}; // later: วันเดิมในอนาคต เผื่อกดเลือกแล้วเปลี่ยนใจ
-  const todoItem = l => `<li>${tick('todo-done', l.id, 'ทำเสร็จ: ' + titleOf(l))}<div class="grow">${docLink(l.id)}${urgent(l)}${last(l).who ? ` <span class="mute">${esc(last(l).who)}</span>` : ''}</div><button type="button" class="link pick" data-act="todo-today" data-id="${esc(l.id)}" aria-pressed="${planned(l)}" aria-label="${esc('ทำวันนี้: ' + titleOf(l))}"><span>วันนี้</span></button></li>`;
+  const fixText = m => !m.fix ? '' : /^แก้/.test(m.fix) ? m.fix : 'แก้ไข ' + m.fix; // สิ่งที่ต้องแก้ จดไว้ตอนรับงานกลับ
+  const todoItem = l => `<li>${tick('todo-done', l.id, 'ทำเสร็จ: ' + titleOf(l))}<div class="grow">${docLink(l.id)}${urgent(l)}${last(l).fix ? ` <span class="fix">${esc(fixText(last(l)))}</span>` : ''}${last(l).who ? ` <span class="mute">${esc(last(l).who)}</span>` : ''}</div><button type="button" class="link pick" data-act="todo-today" data-id="${esc(l.id)}" aria-pressed="${planned(l)}" aria-label="${esc('ทำวันนี้: ' + titleOf(l))}"><span>วันนี้</span></button></li>`;
   const comingItem = r => `<li><button type="button" class="ev grow" title="แตะเพื่อแก้ไข" data-act="soon-edit" data-id="${esc(r.id)}">${esc(r.title)} <span class="mute">${esc([r.who, r.note].filter(Boolean).join(' · '))}</span></button>${btn('soon-got', r.id, 'รับงาน')}</li>`;
   function vTodo() {
     const d0 = today(), [, list, at] = TODO[tk], G = C.byDay(list(), at);
@@ -117,7 +118,7 @@
   // ส่งไปแล้ว: ส่งก่อนอยู่บน, ปิดแล้ว: เพิ่งปิดอยู่บน
   function filteredLetters(kind) {
     const q = dq.toLowerCase();
-    return filed().filter(l => last(l).kind === kind && [titleOf(l), l.docNo, l.regNo, l.from, l.note, ...l.moves.flatMap(m => [m.who, m.note])].join(' ').toLowerCase().includes(q))
+    return filed().filter(l => last(l).kind === kind && [titleOf(l), l.docNo, l.regNo, l.from, l.note, ...l.moves.flatMap(m => [m.who, m.note, m.fix])].join(' ').toLowerCase().includes(q))
       .sort(kind === 'out' ? byAge : (a, b) => byAge(b, a));
   }
   const FILED = { out: 'ส่งไปแล้ว', close: 'ปิดแล้ว' };
@@ -155,11 +156,11 @@
   }
   const backLink = () => { const p = from.startsWith('proj-') && project(from.slice(5)); return p ? [from, p.name] : { todo: ['todo', 'งาน'], docs: ['docs', 'ทะเบียนสารบรรณ'] }[from] || ['projects', 'โครงการ']; };
   const moveText = m => m.kind === 'in' ? (m.who ? `รับจาก ${m.who}` : 'ตั้งเรื่องเอง') : m.kind === 'out' ? `ส่งถึง ${m.who}${m.action ? ' ' + m.action : ''}` : 'ปิดงาน';
-  const entry = (act, id, l, title, at, tag, text) => `<button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="${act}" data-id="${esc(id)}" data-job="${esc(l.id)}">${title ? `<strong>${esc(title)}</strong>` : ''}${at || tag ? `<span class="mute">${[at && `<time>${C.fmtAt(at)}</time>`, esc(tag)].filter(Boolean).join(' · ')}</span>` : ''}${text ? `<span class="pre">${esc(text)}</span>` : ''}</button>`;
+  const entry = (act, id, l, title, at, tag, text, fix) => `<button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="${act}" data-id="${esc(id)}" data-job="${esc(l.id)}">${title ? `<strong>${esc(title)}</strong>` : ''}${fix ? `<span class="fix">${esc(fix)}</span>` : ''}${at || tag ? `<span class="mute">${[at && `<time>${C.fmtAt(at)}</time>`, esc(tag)].filter(Boolean).join(' · ')}</span>` : ''}${text ? `<span class="pre">${esc(text)}</span>` : ''}</button>`;
   // วงทึบคือขั้นที่ผ่านไปแล้ว วงกลวงคือขั้นล่าสุดของงานที่ยังไม่ปิด
   // เส้นเวลาบอกแค่ลำดับ วันเวลาของแต่ละขั้นอยู่ในหน้าต่างที่แตะเปิด
   const vTimeline = l => `<h2>เส้นเวลา</h2><div class="sides" aria-hidden="true"><span>เรา</span><span>ผู้อื่น</span></div>
-      <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}${m === last(l) && m.kind !== 'close' ? ' cur' : ''}"><span class="dot" aria-hidden="true">${i + 1}</span>${entry('move-edit', m.id, l, moveText(m), '', stepLogs(l, m.id).length ? `จดไว้ ${stepLogs(l, m.id).length}` : '', m.note)}</li>`).join('')}</ol>`;
+      <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}${m === last(l) && m.kind !== 'close' ? ' cur' : ''}"><span class="dot" aria-hidden="true">${i + 1}</span>${entry('move-edit', m.id, l, moveText(m), '', stepLogs(l, m.id).length ? `จดไว้ ${stepLogs(l, m.id).length}` : '', m.note, fixText(m))}</li>`).join('')}</ol>`;
   // บันทึกและเตือนความจำของงานพับรวมกันในหัวข้อเดียว แตะเพื่อเปิด ไม่ขึ้นเส้นเวลา
   let notesFor = '';
   function vNotes(l) {
@@ -425,10 +426,11 @@
         : kind === 'close' ? '' : `<label>${out ? 'ส่งถึง' : 'รับจากใคร'}<input name="who" list="names" value="${esc(v.who)}"${out ? ' required' : ''}></label>${names()}`}
       ${out ? `<label>เพื่อ<select name="action">${opts(ACTIONS.includes(v.action) ? ACTIONS : [v.action || '', ...ACTIONS], v.action)}</select></label>` : ''}
       <label>วันเวลา${out ? 'ที่เสนอ / ส่ง' : kind === 'close' ? 'ที่ปิดงาน' : 'ที่ได้รับ'}<input name="at" type="datetime-local" required value="${v.at}"></label><div id="be" class="mute"></div>
+      ${kind === 'in' && (!m || m !== l.moves[0]) ? `<label>แก้ไข (ไม่มีก็ว่างไว้)<input name="fix" value="${esc(v.fix)}" placeholder="เช่น คำผิด"></label>` : ''}
       ${shut ? '' : `<label>${kind === 'in' ? 'คำสั่งการ / เกษียน' : 'หมายเหตุ'}<textarea name="note">${esc(v.note)}</textarea></label>`}${m || shut ? '</details>' : ''}${kind === 'in' && !m ? `<label>จะทำวันที่ (ไม่ใส่ก็ได้)<input name="doOn" type="date" value=""></label>` : ''}`,
     d => {
       const l = letter(id); if (!l) return gone();
-      const x = { at: d.at.slice(0, 16), note: d.note || '', who: d.who || '' }, nid = mid || uid(); if (out) x.action = d.action;
+      const x = { at: d.at.slice(0, 16), note: d.note || '', who: d.who || '' }, nid = mid || uid(); if (out) x.action = d.action; if ('fix' in d) x.fix = d.fix;
       const old = m && l.moves.find(y => y.id === mid); if (m && !old) return gone();
       const same = m && Object.keys(x).every(k => (old[k] || '') === x[k]), dated = 'approvedOn' in d && d.approvedOn !== (l.approvedOn || '');
       if (same && !dated && !d.work) return;

@@ -43,7 +43,7 @@ button.link{border:0;background:none;color:var(--mute);padding:6px 8px}
 .day{font:400 .92rem/1.5 var(--font);color:var(--mute);margin:20px 0 6px;text-align:center}.list .ev{margin:0;padding-inline:0}
 .overdue{color:var(--red)}.today,.soon{color:var(--amb)}
 .tag{display:inline-block;font-size:.85rem;line-height:1.5;padding:0 9px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
-.hot{color:var(--red);font-size:.85rem;margin-left:4px;white-space:nowrap}h1 .hot{font-size:.95rem}
+.hot{color:var(--red);font-size:.85rem;white-space:nowrap}h1 .hot{font-size:.95rem}.fix{color:light-dark(#b45309,#ffad5c);font-size:.85rem}.ev .fix{display:block;font-size:.95rem}
 input[type=checkbox]{width:22px;height:22px;margin:3px 0 0;accent-color:var(--ac);flex:none}
 .done{text-decoration:line-through;color:var(--mute)}
 .empty{padding:30px 20px;border-radius:16px;border:1px dashed var(--line);color:var(--mute);margin:0;text-align:center;text-wrap:balance}
@@ -98,7 +98,7 @@ dialog::backdrop{background:#10141b99}dialog form{display:grid;gap:14px}dialog h
 .tl>.close>.ev{grid-column:1/-1;grid-row:2;text-align:center;background:var(--page);justify-self:center;padding:2px 14px}
 button.ev{border:0;background:none;padding:3px 10px;margin:0 -8px;min-height:44px;align-self:start;text-align:left}.tl button.ev{display:flex;flex-direction:column;margin-top:2px}.notes button.ev>span{display:block}.notes{margin-top:14px}.notes .ev{flex:1;margin:0;padding-inline:0}
 .slim button.ev{min-height:0;margin:0 0 4px;padding:5px 0 0}dialog .notes{margin:0}dialog .notes>li{padding:4px 0}dialog details>label,dialog details>.two{margin-top:12px}
-#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--page);padding:10px 20px;border-radius:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}#toast.on{opacity:1}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--page);padding:10px 20px;border-radius:14px;opacity:0;pointer-events:none;transition:opacity .2s;width:max-content;max-width:90vw}#toast.on{opacity:1}
 @media(max-width:860px){main{padding-inline:20px}}
 @media(max-width:640px){
 main{padding:26px 16px 64px}
