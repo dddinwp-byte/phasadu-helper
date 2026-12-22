@@ -196,6 +196,19 @@
       <p class="mute">ไม่รวมวันมาฆบูชา วิสาขบูชา อาสาฬหบูชา เข้าพรรษา พืชมงคล วันหยุดชดเชย และวันหยุดพิเศษ ต้องเพิ่มเอง และควรเทียบกับประกาศอีกครั้ง</p>
       ${years.map(n => `<h2>ปี ${Number(n) + 543}</h2><ul class="list">${L.filter(h => h.id.startsWith(n)).reverse().map(h => `<li><div class="grow">${esc(h.name)}<div class="mute">${C.fmtDate(h.id)}</div></div>${btn('hol-del', h.id, 'ลบ')}</li>`).join('')}</ul>`).join('') || '<p class="empty">ยังไม่มีวันหยุด</p>'}`;
   }
+  // เทียบรุ่นที่เปิดอยู่กับรุ่นบนเว็บ
+  let verMsg = '', verNew = false;
+  const vVer = () => `<div id="ver"><p class="mute" role="status">รุ่น ${VERSION.no} (${C.fmtDate(VERSION.date)})${verMsg ? '<br>' + verMsg : ''}</p>${book ? verNew ? btn('ver-use', '', 'เปิดรุ่นใหม่', 'pri') : btn('ver-check', '', 'ตรวจรุ่นใหม่', '') : ''}</div>`;
+  async function checkVersion() {
+    const draw = m => { verMsg = m; const e = $('#ver'); if (e) { const on = e.contains(document.activeElement); e.outerHTML = vVer(); if (on) $('#ver button')?.focus({ preventScroll: true }); } };
+    if (!book || !$('#ver')) return;
+    draw('กำลังตรวจ…');
+    try {
+      const r = await fetch('js/version.js?check=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(10000) }), no = r.ok && +(await r.text()).match(/no: (\d+)/)?.[1];
+      if (!no) throw 0;
+      verNew = no > VERSION.no; draw(verNew ? `มีรุ่น ${no} บนเว็บแล้ว` : 'เป็นรุ่นล่าสุดบนเว็บแล้ว');
+    } catch (e) { draw('ตรวจไม่ได้ กรุณาดูอินเทอร์เน็ตแล้วลองใหม่'); }
+  }
   const vData = () => `<p class="back"><a href="#todo">งานที่ต้องทำ</a></p><div class="head"><h1>ตั้งค่า</h1></div>
     <ul class="list"><li><div class="grow"><a href="#people">รายชื่อผู้รับ</a><div class="mute">${db.people.length} คน</div></div></li>
     <li><div class="grow"><a href="#holidays">วันหยุดราชการ</a><div class="mute">ใส่ไว้ ${db.holidays.length} วัน ใช้คำนวณวันทำการ</div></div></li>
@@ -208,7 +221,8 @@
     <div class="row">${canDownload() ? btn('backup', '', 'สำรองข้อมูล', 'pri') : ''}<button type="button" data-act="restore">กู้คืนจากไฟล์</button><input type="file" id="file" accept=".json,application/json" hidden></div>
     ${canDownload() && filed().length ? `<h2>ส่งออกทะเบียน</h2>${btn('let-csv', '', 'ส่งออกทะเบียนเป็น Excel (CSV)', '')}` : ''}
     ${live('jobs').length + plainLogs().length ? `<h2>ข้อมูลจากแท็บเดิม</h2><p>งานพัสดุเดิม ${live('jobs').length} งาน และบันทึก ${plainLogs().length} รายการยังเก็บไว้ครบ และรวมอยู่ในไฟล์สำรอง</p>${canDownload() && plainLogs().length ? btn('csv', '', 'ส่งออกบันทึกเดิมเป็น Excel (CSV)', '') : ''}` : ''}
-    ${canDownload() ? `<h2>ให้ปฏิทินในมือถือช่วยเตือน</h2><p>แอปนี้แสดงเรื่องที่ต้องทำเมื่อเปิดดู แต่ส่งเสียงเตือนตอนปิดแอปไม่ได้ ส่งออกไปเข้า Google Calendar หรือปฏิทินในมือถือเพื่อให้เตือนได้ รายการที่เพิ่มหรือแก้ภายหลังต้องส่งออกใหม่</p>${btn('ics', '', 'ส่งออกไปปฏิทิน (.ics)', '')}` : ''}`;
+    ${canDownload() ? `<h2>ให้ปฏิทินในมือถือช่วยเตือน</h2><p>แอปนี้แสดงเรื่องที่ต้องทำเมื่อเปิดดู แต่ส่งเสียงเตือนตอนปิดแอปไม่ได้ ส่งออกไปเข้า Google Calendar หรือปฏิทินในมือถือเพื่อให้เตือนได้ รายการที่เพิ่มหรือแก้ภายหลังต้องส่งออกใหม่</p>${btn('ics', '', 'ส่งออกไปปฏิทิน (.ics)', '')}` : ''}
+    <h2>รุ่นของแอป</h2>${vVer()}`;
 
   const WAIT = {
     loading: 'กำลังโหลดข้อมูล…',
@@ -264,7 +278,7 @@
   function render() {
     late = false;
     document.body.classList.toggle('gate', !!gated());
-    if (gated()) { $('#view').className = ''; $('#view').innerHTML = `<div class="solo">${vGate()}</div>`; return; }
+    if (gated()) { $('#view').className = ''; $('#view').innerHTML = `<div class="solo">${vGate()}${vVer()}</div>`; if (!verMsg) checkVersion(); return; }
     const h = location.hash.slice(1), id = h.startsWith('doc-') ? h.slice(4) : '', V = { todo: vTodo, docs: vDocs, people: vPeople, data: vData, trash: vTrash, holidays: vHolidays }, name = id ? 'docs' : Object.hasOwn(V, h) ? h : 'todo';
     if (!id && (name === 'todo' || name === 'docs')) from = name;
     const split = wide.matches && !WAIT[st.status] && (id || name === from);
@@ -279,6 +293,7 @@
     for (const e of fields()) { const v = drafts[page]?.[fkey(e)]; if (v) { e.value = v; if (e.selectedIndex === -1) e.selectedIndex = 0; } }
     if (sel) $(sel.startsWith('#') ? sel : '#view ' + sel)?.focus({ preventScroll: true });
     document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    if (!verMsg) checkVersion(); // เปิดหน้าตั้งค่าตรงๆ ตรวจให้ครั้งแรก
   }
 
   // ---------- แบบฟอร์ม ----------
@@ -532,6 +547,8 @@
       if (!await ask(`ออกจากเครื่องนี้? ข้อมูลในเครื่องนี้จะถูกลบ แต่ข้อมูลออนไลน์ยังอยู่${n ? ` และมี ${n} รายการที่ยังไม่ได้ส่งขึ้น จะหายไป` : ''} ต้องใช้รหัสสมุดเพื่อเปิดอีกครั้ง`)) return;
       book.forget(); location.reload();
     },
+    'ver-check': checkVersion,
+    'ver-use': () => location.reload(),
     raw: () => download('ข้อมูลดิบ.txt', store.raw(), 'text/plain'),
     retry: () => store.retry(),
     restore: () => $('#file').click(),
@@ -558,7 +575,7 @@
     } catch (err) { toast(err instanceof SyntaxError ? 'อ่านไฟล์ไม่ได้ กรุณาเลือกไฟล์สำรองนามสกุล .json' : err.message); }
     e.target.value = '';
   });
-  window.addEventListener('hashchange', () => { if (book && location.hash.startsWith('#k=')) return location.reload(); render(); scrollTo(0, 0); if (!$('#left')) $('#view').scrollTop = 0; });
+  window.addEventListener('hashchange', () => { if (book && location.hash.startsWith('#k=')) return location.reload(); render(); checkVersion(); scrollTo(0, 0); if (!$('#left')) $('#view').scrollTop = 0; });
   // ข้อมูลจากอีกเครื่องเข้ามา: ถ้ากำลังพิมพ์อยู่ รอให้พิมพ์เสร็จก่อนค่อยวาดหน้าใหม่
   const refresh = () => { if (typing()) late = true; else render(); };
   wide.addEventListener('change', refresh);
@@ -608,7 +625,8 @@
   if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 
   if (book) {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
     const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.append(l);
-    navigator.serviceWorker?.register('sw.js').catch(() => {});
+    navigator.serviceWorker?.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   }
 })();

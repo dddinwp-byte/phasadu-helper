@@ -105,6 +105,7 @@ main{padding:26px 16px 64px}.brand{font-size:1.25rem}
 .sides{display:none}.tl::before{left:15px}.tl>li{grid-template-columns:32px minmax(0,1fr)}.tl .dot{grid-column:1}
 .tl>li>.ev,.tl>.in>.ev,.tl>.close>.ev,.tl>.nowli>.ev{grid-column:2;grid-row:1;text-align:left;justify-self:stretch;padding:3px 8px}
 }
+#ver{text-align:center}#ver p{margin:0 0 12px}.gate #ver{margin-top:44px}
 /* หน้าใส่รหัสสมุด */
 .gate nav,.gate .more{display:none}.gate .row{justify-content:center}.code{margin:0 0 18px;padding:18px 10px;border:3px double var(--stamp);border-radius:8px;color:var(--stamp);text-align:center;font-size:1.25rem;letter-spacing:.04em;user-select:all}
 /* จอ PC: แถบบนแถวเดียว รายการซ้าย รายละเอียดขวา */
