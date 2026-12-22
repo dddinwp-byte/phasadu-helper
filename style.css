@@ -64,6 +64,7 @@ dialog::backdrop{background:#0009}dialog form{display:grid;gap:14px}dialog h1{te
 .reg .go{display:grid;place-content:center;padding-inline:0}.reg .go button{min-width:104px;padding-inline:8px}
 .lbl{display:none}
 @media(max-width:640px){.reg .st:empty{display:none}}
+.reg .go.full{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;border-top:1px solid var(--line);padding:12px 0}
 /* หน้าหนังสือ */
 .sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:center;margin-bottom:24px}
 .sheet dl{align-content:center;align-items:baseline}

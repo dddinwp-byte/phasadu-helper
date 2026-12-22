@@ -95,3 +95,9 @@ test('เส้นเวลา: เรียงเก่าไปใหม่ �
   const same = [mv[0], { ...mv[1], createdAt: '2026-12-12T02:00:30.000Z' }], g = s => ({ id: 'g', at: mv[1].at, createdAt: `2026-12-12T02:00:${s}.000Z` });
   assert.equal(flat(same, [g('10')]), 'agb'); assert.equal(flat(same, [g('50')]), 'abg');
 });
+test('เส้นเวลารวมหนังสือหลายเรื่องของงานเดียวกัน', () => {
+  const A = { id: 'A', moves: [{ id: 'a1', kind: 'in', at: '2026-12-10T09:00' }, { id: 'a2', kind: 'out', at: '2026-12-12T09:00' }, { id: 'a3', kind: 'in', at: '2026-12-12T09:00' }] };
+  const B = { id: 'B', moves: [{ id: 'b1', kind: 'in', at: '2026-12-11T09:00' }] }, L = C.mergeMoves([A, B]);
+  assert.equal(L.map(m => m.id + m.doc).join(' '), 'a1A b1B a2A a3A');
+  assert.equal(A.moves[0].doc, undefined);
+});
