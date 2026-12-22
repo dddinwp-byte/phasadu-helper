@@ -100,3 +100,9 @@ test('ไฟล์สำรอง: ธงยังไม่ลงสารบร
   C.checkBackup(g('m')); C.checkBackup(g(null));
   assert.throws(() => C.checkBackup(g('"><b>')));
 });
+test('โครงการ: งานชี้ไปโครงการได้ และลิงก์แปลกปลอมไม่ผ่าน', () => {
+  const l = projectId => ({ ...C.empty(), jobs: [{ id: 'p', project: true, name: 'โครงการ', note: '', checklist: [], createdAt: '2026-12-22T00:00:00.000Z' }],
+    letters: [{ id: 'a', title: 't', projectId, createdAt: '2026-12-22T00:00:00.000Z', moves: [{ id: 'm', kind: 'in', at: '2026-12-22T09:00' }] }] });
+  assert.equal(C.checkBackup(l('p')).letters[0].projectId, 'p'); C.checkBackup(l('')); C.checkBackup(l(undefined));
+  assert.throws(() => C.checkBackup(l('"><b>')));
+});
