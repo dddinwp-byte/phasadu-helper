@@ -63,3 +63,27 @@ test('ไฟล์สำรองรุ่นเก่าที่ไม่ม�
   assert.deepEqual(C.checkBackup(old).holidays, []);
   assert.throws(() => C.checkBackup({ ...C.empty(), holidays: [{ id: 'x', name: 'y' }] }));
 });
+test('หนังสือ: เวลาที่อยู่กับเราและผู้อื่น', () => {
+  const mv = [{ kind: 'in', at: '2026-12-18T09:00' }, { kind: 'out', at: '2026-12-21T09:00' }, { kind: 'in', at: '2026-12-22T09:00' }], now = '2026-12-22T10:30';
+  assert.equal(C.totalMin(mv, 'in', now), 3 * 1440 + 90);
+  assert.equal(C.totalMin(mv, 'out', now), 1440);
+  assert.equal(C.totalMin([...mv, { kind: 'close', at: '2026-12-22T09:30' }], 'in', '2027-12-22T10:30'), 3 * 1440 + 30);
+  assert.equal(C.heldText('2026-12-18T09:00', '2026-12-21T09:00', new Map()), '3 วัน (1 วันทำการ)');
+  assert.equal(C.heldText('2026-12-20T15:30', '2026-12-22T14:00', new Map()), '2 วัน (2 วันทำการ)');
+  assert.equal(C.totalText(mv, 'in', now), '3 วัน'); assert.equal(C.totalText(mv, 'out', now), '1 วัน');
+  assert.equal(C.heldText('2026-12-22T09:00', now, new Map()), '1 ชม.');
+  assert.equal(C.checkMoves(mv, now), '');
+  assert.match(C.checkMoves([mv[1], mv[0]], now), /ไม่ก่อน/);
+  assert.match(C.checkMoves(mv, '2026-12-22T08:00'), /ยังมาไม่ถึง/);
+});
+test('เลขรับเดินต่อในปีเดียวกัน และขึ้นปีใหม่เริ่ม 1', () => {
+  const L = [{ regNo: '9/2569' }, { regNo: '10/2569' }, { regNo: 'พิเศษ' }, {}];
+  assert.equal(C.nextReg(L, 2569), '11/2569'); assert.equal(C.nextReg(L, 2570), '1/2570');
+});
+test('ไฟล์สำรอง: หนังสือที่เส้นทางผิดรูปถูกปฏิเสธ', () => {
+  const l = { id: 'a', title: 't', createdAt: '2026-12-22T00:00:00.000Z', moves: [{ id: 'm', kind: 'in', at: '2026-12-22T09:00' }] };
+  assert.equal(C.checkBackup({ ...C.empty(), letters: [l] }).letters.length, 1);
+  assert.throws(() => C.checkBackup({ ...C.empty(), letters: [{ ...l, moves: [] }] }));
+  assert.throws(() => C.checkBackup({ ...C.empty(), letters: [{ ...l, moves: [{ id: 'm', kind: 'x', at: '2026-12-22T09:00' }] }] }));
+  const { letters, people, ...old } = C.empty(); assert.deepEqual(C.checkBackup(old).letters, []);
+});

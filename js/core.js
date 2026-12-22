@@ -35,6 +35,32 @@
   const fmtDue = r => fmtDate(r.date) + (r.time ? ` ${r.time} น.` : '');
   const fmtAt = at => `${fmtDate(at.slice(0, 10))} ${at.slice(11, 16)} น.`;
 
+  // เส้นทางหนังสือ: แต่ละ move เริ่มช่วงใหม่ จบเมื่อ move ถัดไปเริ่ม (in = อยู่กับเรา, out = อยู่กับผู้อื่น, close = ปิดเรื่อง)
+  const minutes = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 6e4));
+  const segments = (moves, now) => moves.map((m, i) => { const end = moves[i + 1] ? moves[i + 1].at : now; return { ...m, end, min: minutes(m.at, end) }; });
+  const totalMin = (moves, kind, now) => segments(moves, now).reduce((n, s) => n + (s.kind === kind ? s.min : 0), 0);
+  // ไม่ถึง 24 ชม. แสดงเป็นนาที/ชั่วโมง เกินนั้นนับตามวันที่ ให้ตรงกับวิธีนับวันทำการ
+  const fmtSpan = (min, days) => min < 60 ? `${min} นาที` : min < 1440 ? `${Math.floor(min / 60)} ชม.` : `${Math.max(1, days)} วัน`;
+  const dayDiff = (a, b) => daysBetween(a.slice(0, 10), b.slice(0, 10));
+  const totalText = (moves, kind, now) => fmtSpan(totalMin(moves, kind, now),
+    segments(moves, now).reduce((n, s) => n + (s.kind === kind ? dayDiff(s.at, s.end) : 0), 0));
+  function heldText(a, b, hol) {
+    const n = minutes(a, b);
+    return fmtSpan(n, dayDiff(a, b)) + (n < 1440 ? '' : ` (${workdaysBetween(a.slice(0, 10), b.slice(0, 10), hol)} วันทำการ)`);
+  }
+  // เวลาต้องเรียงตามลำดับและไม่อยู่ในอนาคต ไม่อย่างนั้นจำนวนวันจะเพี้ยน
+  function checkMoves(moves, now) {
+    for (let i = 0; i < moves.length; i++) {
+      if (moves[i].at > now) return 'วันเวลายังมาไม่ถึง กรุณาตรวจอีกครั้ง';
+      if (i && moves[i].at < moves[i - 1].at) return `วันเวลาต้องไม่ก่อนขั้นก่อนหน้า (${fmtAt(moves[i - 1].at)})`;
+    }
+    return '';
+  }
+  function nextReg(list, year) {
+    const n = list.map(l => /^(\d+)\/(\d+)$/.exec(l.regNo || '')).filter(m => m && +m[2] === year).map(m => +m[1]);
+    return `${Math.max(0, ...n) + 1}/${year}`;
+  }
+
   function bucket(r, now) {
     const n = daysBetween(ymd(now), r.date);
     if (n < 0 || (n === 0 && r.time && r.time < hm(now))) return 'overdue';
@@ -91,26 +117,33 @@
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
 
-  const empty = () => ({ version: 1, jobs: [], logs: [], reminders: [], holidays: [], lastBackup: null });
+  const empty = () => ({ version: 1, jobs: [], logs: [], reminders: [], holidays: [], letters: [], people: [], lastBackup: null });
   function checkBackup(x) {
     const str = v => typeof v === 'string';
     const id = v => str(v) && /^[\w-]+$/.test(v);
     const date = v => str(v) && /^\d{4}-\d\d-\d\d$/.test(v);
     const made = v => v == null || (str(v) && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v));
     const link = v => v == null || v === '' || id(v);
+    const at = v => str(v) && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v);
+    const opt = v => v == null || str(v);
+    const list = (v, f) => v == null || (Array.isArray(v) && v.every(i => i && f(i)));
     const ok = x && x.version === 1 && [x.jobs, x.logs, x.reminders].every(Array.isArray) &&
+      list(x.people, p => id(p.id) && str(p.name) && opt(p.role)) &&
+      list(x.letters, l => id(l.id) && str(l.title) && str(l.createdAt) && made(l.createdAt) && made(l.deletedAt) && link(l.jobId) && (!l.docDate || date(l.docDate)) &&
+        [l.docNo, l.regNo, l.from, l.urgency, l.note].every(opt) && Array.isArray(l.moves) && l.moves.length > 0 &&
+        l.moves.every(m => m && id(m.id) && ['in', 'out', 'close'].includes(m.kind) && at(m.at) && [m.who, m.action, m.note].every(opt))) &&
       (x.holidays == null || (Array.isArray(x.holidays) && x.holidays.every(h => h && date(h.id) && str(h.name)))) &&
-      [...x.jobs, ...x.logs, ...x.reminders].every(i => i && made(i.deletedAt)) &&
+      [...x.jobs, ...x.logs, ...x.reminders].every(i => i && made(i.deletedAt) && link(i.docId)) &&
       x.jobs.every(j => j && id(j.id) && str(j.createdAt) && made(j.createdAt) && str(j.name) && Array.isArray(j.checklist) && j.checklist.every(c => c && id(c.id) && str(c.text) && made(c.deletedAt))) &&
       x.logs.every(l => l && id(l.id) && made(l.createdAt) && link(l.jobId) && str(l.text) && str(l.at) && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(l.at)) &&
       x.reminders.every(r => r && id(r.id) && link(r.jobId) && str(r.title) && date(r.date) &&
         (!r.time || /^\d\d:\d\d$/.test(r.time)) && ['', 'monthly', 'yearly'].includes(r.repeat || '') &&
         (r.lead == null || Number.isInteger(r.lead)));
     if (!ok) throw new Error('ไฟล์นี้ไม่ใช่ไฟล์สำรองของแอป หรือไฟล์เสียหาย');
-    return Object.assign(empty(), x, { holidays: x.holidays || [] });
+    return Object.assign(empty(), x, { holidays: x.holidays || [], letters: x.letters || [], people: x.people || [] });
   }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const api = { isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
+  const api = { segments, totalMin, totalText, heldText, checkMoves, nextReg, isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(this);

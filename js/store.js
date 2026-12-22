@@ -5,7 +5,7 @@
   // เรียงชื่อฟิลด์ก่อนเทียบ เพราะเซิร์ฟเวอร์อาจคืนฟิลด์มาคนละลำดับ
   const canon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
     ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
-  const LISTS = ['jobs', 'reminders', 'logs', 'holidays'];
+  const LISTS = ['jobs', 'reminders', 'logs', 'holidays', 'letters', 'people'];
   const dayOf = l => (l.createdAt || l.at).slice(0, 10);
 
   // แตกข้อมูลเป็นหน่วยเล็ก: งานและเตือนความจำ 1 เอกสารต่อรายการ ส่วนบันทึกรวมเป็น 1 เอกสารต่อวัน
@@ -13,7 +13,7 @@
     const m = new Map();
     for (const j of db.jobs) m.set('jobs/' + j.id, canon(j));
     for (const r of db.reminders) m.set('reminders/' + r.id, canon(r));
-    for (const h of db.holidays) m.set('holidays/' + h.id, canon(h));
+    for (const k of ['holidays', 'letters', 'people']) for (const x of db[k]) m.set(`${k}/${x.id}`, canon(x));
     for (const l of db.logs) m.set(`logs/${dayOf(l)}/${l.id}`, canon(l));
     return m;
   }
