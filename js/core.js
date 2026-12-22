@@ -56,11 +56,6 @@
     }
     return '';
   }
-  function nextReg(list, year) {
-    const n = list.map(l => /^(\d+)\/(\d+)$/.exec(l.regNo || '')).filter(m => m && +m[2] === year).map(m => +m[1]);
-    return `${Math.max(0, ...n) + 1}/${year}`;
-  }
-
   function bucket(r, now) {
     const n = daysBetween(ymd(now), r.date);
     if (n < 0 || (n === 0 && r.time && r.time < hm(now))) return 'overdue';
@@ -111,7 +106,9 @@
   function makeCSV(rows) {
     const cell = v => {
       let s = String(v ?? '');
-      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // กัน Excel ตีความข้อความเป็นสูตร
+      // เลขอย่าง 5/2569 หรือ 0123 ให้ Excel เก็บเป็นข้อความ ไม่แปลงเป็นวันที่หรือตัดศูนย์
+      if (/^(\d+([/-]\d+)+|0\d+)$/.test(s)) s = `="${s}"`;
+      else if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // กัน Excel ตีความข้อความเป็นสูตร
       return `"${s.replace(/"/g, '""')}"`;
     };
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
@@ -144,6 +141,6 @@
   }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const api = { segments, totalMin, totalText, heldText, checkMoves, nextReg, isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
+  const api = { segments, totalMin, totalText, heldText, checkMoves, isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(this);

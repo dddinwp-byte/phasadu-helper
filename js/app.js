@@ -95,7 +95,7 @@
   const urgent = l => l.urgency && l.urgency !== 'ปกติ' ? ` <span class="tag hot">${esc(l.urgency)}</span>` : '';
   function letterItem(l) {
     const m = last(l), k = m.kind;
-    return `<li><div class="grow">${docLink(l.id)}${urgent(l)}<div class="mute">${[l.regNo && 'รับที่ ' + l.regNo, l.docNo, l.from && 'จาก ' + l.from].filter(Boolean).map(esc).join(' · ')}</div>
+    return `<li><div class="grow">${docLink(l.id)}${urgent(l)}<div class="mute">${[l.regNo && 'เลขรับ ' + l.regNo, l.docNo, l.from && 'จาก ' + l.from].filter(Boolean).map(esc).join(' · ')}</div>
       <div class="when wrap ${age(l)}">${esc(place(l))}</div><div class="mute">${k === 'in' ? 'รับเมื่อ' : k === 'out' ? 'ส่งเมื่อ' : 'ปิดเมื่อ'} ${C.fmtAt(m.at)}</div></div>
       ${k === 'in' ? btn('let-send', l.id, 'เสนอ / ส่ง', '') : k === 'out' ? btn('let-recv', l.id, 'รับกลับ', '') : ''}</li>`;
   }
@@ -114,7 +114,7 @@
     const n = k => live('letters').filter(l => k === 'all' || last(l).kind === k).length;
     return `<div class="head"><h1>ทะเบียนหนังสือ</h1><div class="row"><a href="#people">รายชื่อผู้รับ</a>${btn('let-new', '', 'รับหนังสือ', 'pri')}</div></div>
       <div class="row filters" role="group" aria-label="กรองสถานะ">${[['in', 'อยู่กับเรา'], ['out', 'ส่งไปแล้ว'], ['close', 'ปิดแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button type="button" class="seg" data-act="let-tab" data-id="${k}" aria-pressed="${dt === k}">${t} ${n(k)}</button>`).join('')}</div>
-      <input class="filters" style="margin:12px 0" type="search" data-q="docs" value="${esc(dq)}" placeholder="ค้นหาเรื่อง เลขที่ หน่วยงาน หรือชื่อผู้รับ" aria-label="ค้นหาหนังสือ">
+      <input class="filters" style="margin:12px 0" type="search" data-q="docs" value="${esc(dq)}" placeholder="ค้นหาเรื่อง เลขรับ เลขที่ หรือชื่อผู้รับ" aria-label="ค้นหาหนังสือ">
       <div id="rows">${docRows()}</div>${canDownload() && live('letters').length ? `<p>${btn('let-csv', '', 'ส่งออกทะเบียนเป็น Excel (CSV)', '')}</p>` : ''}`;
   }
   const moveText = m => m.kind === 'in' ? (m.who ? `รับจาก ${m.who}` : 'ตั้งเรื่องเอง') : m.kind === 'out' ? `ส่งถึง ${m.who}${m.action ? ' ' + m.action : ''}` : 'ปิดเรื่อง';
@@ -122,7 +122,7 @@
     const l = letter(id);
     if (!l) return '<h1>ไม่พบหนังสือนี้</h1><p><a href="#docs">กลับไปทะเบียนหนังสือ</a></p>';
     const now = nowAt(), k = last(l).kind, seg = C.segments(l.moves, now), hol = holidays();
-    const info = [['เลขรับ', l.regNo], ['เลขที่หนังสือ', l.docNo], ['ลงวันที่', l.docDate && C.fmtDate(l.docDate)], ['จาก', l.from], ['หมายเหตุ', l.note]].filter(x => x[1]);
+    const info = [['เลขรับสารบรรณ', l.regNo], ['เลขที่หนังสือ', l.docNo], ['ลงวันที่', l.docDate && C.fmtDate(l.docDate)], ['จาก', l.from], ['หมายเหตุ', l.note]].filter(x => x[1]);
     const rem = live('reminders').filter(r => r.docId === id).sort((a, b) => !!a.doneAt - !!b.doneAt || C.byDue(a, b));
     const logs = sortLogs(live('logs').filter(x => x.docId === id));
     return `<p class="mute"><a href="#docs">ทะเบียนหนังสือ</a></p><div class="head"><h1>${esc(l.title)}${urgent(l)}</h1>${btn('let-edit', id, 'แก้ไข', '')}</div>
@@ -195,7 +195,7 @@
       if (j.deletedAt) L.push(['job', j, 'งาน', j.name, `รวมบันทึก ${db.logs.filter(l => l.jobId === j.id && !l.deletedAt).length} และเตือนความจำ ${db.reminders.filter(r => r.jobId === j.id && !r.deletedAt).length} รายการ`]);
       else for (const c of j.checklist) if (c.deletedAt) L.push(['chk', c, 'เอกสาร', c.text, 'งาน: ' + j.name, j.id]);
     }
-    for (const l of db.letters) if (l.deletedAt) L.push(['let', l, 'หนังสือ', l.title, [l.regNo && 'รับที่ ' + l.regNo, l.docNo, `เส้นทาง ${l.moves.length} ขั้น`].filter(Boolean).join(' · ')]);
+    for (const l of db.letters) if (l.deletedAt) L.push(['let', l, 'หนังสือ', l.title, [l.regNo && 'เลขรับ ' + l.regNo, l.docNo, `เส้นทาง ${l.moves.length} ขั้น`].filter(Boolean).join(' · ')]);
     const dead = deadIds(), gone = x => dead.has(x.jobId) || dead.has(x.docId), of = x => letter(x.docId) ? 'หนังสือ: ' + letter(x.docId).title : job(x.jobId) ? 'งาน: ' + job(x.jobId).name : '';
     for (const r of db.reminders) if (r.deletedAt && !gone(r)) L.push(['rem', r, 'เตือนความจำ', r.title, ['กำหนด ' + C.fmtDue(r), of(r)].filter(Boolean).join(' · ')]);
     for (const l of db.logs) if (l.deletedAt && !gone(l)) L.push(['log', l, 'บันทึก', l.text, [C.fmtAt(l.at), of(l)].filter(Boolean).join(' · ')]);
@@ -298,11 +298,11 @@
   const names = () => `<datalist id="names">${people().map(p => `<option value="${esc(pname(p))}">`).join('')}</datalist>`;
   function letterForm(l) {
     const id = l && l.id; cur = ['let', id];
-    const v = l || { regNo: C.nextReg(db.letters, new Date().getFullYear() + 543) };
+    const v = l || {};
     openForm(l ? 'แก้ไขหนังสือ' : 'รับหนังสือ', `<label>เรื่อง<input name="title" required value="${esc(v.title)}" placeholder="เช่น ขออนุมัติจัดซื้อวัสดุสำนักงาน"></label>
       ${l ? '' : `<div class="two"><label>วันเวลาที่ได้รับ<input name="at" type="datetime-local" required value="${nowAt()}"></label><label>รับจากใคร / ใครแทงมา<input name="who" list="names" placeholder="ว่างไว้ถ้าตั้งเรื่องเอง"></label></div>${names()}<div id="be" class="mute"></div>
       <label>คำสั่งการ / เกษียนที่แทงมา<textarea name="mnote"></textarea></label>`}
-      <div class="two"><label>เลขรับ<input name="regNo" value="${esc(v.regNo)}"></label><label>ความเร่งด่วน<select name="urgency">${opts(URGENCY, v.urgency)}</select></label>
+      <div class="two"><label>เลขรับ (ของสารบรรณหน่วยงาน)<input name="regNo" value="${esc(v.regNo)}" placeholder="เช่น 1234/2569" autocomplete="off"></label><label>ความเร่งด่วน<select name="urgency">${opts(URGENCY, v.urgency)}</select></label>
       <label>เลขที่หนังสือ<input name="docNo" value="${esc(v.docNo)}"></label><label>ลงวันที่<input name="docDate" type="date" value="${esc(v.docDate)}"></label></div>
       <label>หน่วยงานเจ้าของหนังสือ<input name="from" value="${esc(v.from)}"></label><label>งานที่เกี่ยวข้อง<select name="jobId">${jobOpts(v.jobId)}</select></label>
       <label>หมายเหตุ<textarea name="note">${esc(v.note)}</textarea></label>`,
@@ -426,7 +426,7 @@
       const l = letter(el.dataset.job); if (!l || l.moves.length < 2 || last(l).id !== id) return gone();
       l.moves = l.moves.slice(0, -1); commit('ยกเลิกแล้ว');
     },
-    'let-csv': () => { const now = nowAt(); download(`ทะเบียนหนังสือ-${C.ymd(new Date())}.csv`, C.makeCSV([['เลขรับ', 'เลขที่หนังสือ', 'ลงวันที่', 'เรื่อง', 'จาก', 'ความเร่งด่วน', 'รับครั้งแรก', 'ส่งล่าสุดถึง', 'ส่งล่าสุดเมื่อ', 'สถานะ', 'รวมอยู่กับเรา', 'งาน'], ...filteredLetters().map(l => {
+    'let-csv': () => { const now = nowAt(); download(`ทะเบียนหนังสือ-${C.ymd(new Date())}.csv`, C.makeCSV([['เลขรับสารบรรณ', 'เลขที่หนังสือ', 'ลงวันที่', 'เรื่อง', 'จาก', 'ความเร่งด่วน', 'รับครั้งแรก', 'ส่งล่าสุดถึง', 'ส่งล่าสุดเมื่อ', 'สถานะ', 'รวมอยู่กับเรา', 'งาน'], ...filteredLetters().map(l => {
       const o = l.moves.filter(m => m.kind === 'out').pop();
       return [l.regNo, l.docNo, l.docDate && C.fmtDate(l.docDate), l.title, l.from, l.urgency, C.fmtAt(l.moves[0].at), o?.who, o && C.fmtAt(o.at), place(l), C.totalText(l.moves, 'in', now), job(l.jobId)?.name];
     })]), 'text/csv'); },

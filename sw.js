@@ -1,5 +1,5 @@
 // ใช้ของใหม่จากเน็ตก่อน ถ้าออฟไลน์ค่อยใช้ของที่เก็บไว้
-const CACHE = 'phasadu-v4';
+const CACHE = 'phasadu-v5';
 const FILES = ['./', 'index.html', 'style.css', 'js/core.js', 'js/store.js', 'js/app.js', 'icon.svg', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
