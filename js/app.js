@@ -104,19 +104,13 @@
   }
   const place = l => { const m = last(l); return m.kind === 'in' ? `อยู่กับเรา ${since(l)}` : m.kind === 'out' ? `อยู่ที่ ${m.who} ${since(l)}` : 'ปิดงานแล้ว'; };
   // หน้าจอไม่บอกระยะเวลา ใช้แค่สีของชื่อเรื่องเตือนเรื่องที่ค้างนาน (ตัวเลขเต็มอยู่ในไฟล์ CSV)
-  const whereNow = l => { const m = last(l); return m.kind === 'out' ? `อยู่ที่ ${m.who}` : m.kind === 'close' ? 'ปิดงานแล้ว' : ''; };
+  const whereNow = l => last(l).kind === 'out' ? `อยู่ที่ ${last(l).who}` : 'อยู่กับเรา';
   const urgent = l => l.urgency && l.urgency !== 'ปกติ' ? ` <span class="tag hot">${esc(l.urgency)}</span>` : '';
-  // เรื่องเดินผ่านใครมาบ้าง เช่น หัวหน้าฝ่าย › เรา › ผอ.
-  function route(l) {
-    const r = [];
-    for (const m of l.moves) if (m.kind !== 'close') for (const n of m.kind === 'in' ? [m.who, 'เรา'] : [m.who]) if (n && n !== r[r.length - 1]) r.push(n);
-    return (r.length > 4 ? ['…', ...r.slice(-4)] : r).join(' › ');
-  }
+  // ปิดแล้วบอกแค่ว่าปิดงาน ยังไม่ปิดบอกแค่ที่อยู่ล่าสุด รายละเอียดอยู่ในหน้างาน
   function letterItem(l) {
-    const m = last(l), k = m.kind;
-    return `<li><div class="no"><span class="lbl">เลขรับ</span>${esc(l.regNo || '–').replace(/\//g, '/<wbr>')}</div>
-      <div><span class="${age(l)}">${docLink(l.id)}</span>${urgent(l)}<div class="mute">${[l.docNo, l.from && 'จาก ' + l.from].filter(Boolean).map(esc).join(' · ')}</div>${l.moves.length > 1 || l.moves[0].who ? `<div class="mute">${esc(route(l))}</div>` : ''}</div>
-      <div class="st">${whereNow(l) ? `<span>${esc(whereNow(l))}</span>` : ''}${k === 'in' ? '' : `<span>${k === 'out' ? 'ส่ง' : 'ปิด'} ${C.fmtAt(m.at)}</span>`}</div></li>`;
+    const shut = last(l).kind === 'close', no = esc(l.regNo || '–').replace(/\//g, '/<wbr>');
+    return `<li><div class="no">${shut ? `<span class="shut">ปิดงาน</span>${l.regNo ? no : ''}` : `<span class="lbl">เลขรับ</span>${no}`}</div>
+      <div><span class="${age(l)}">${docLink(l.id)}</span>${shut ? '' : `${urgent(l)}<div class="mute">${esc(whereNow(l))}</div>`}</div></li>`;
   }
   const byAge = (a, b) => last(a).at.localeCompare(last(b).at);
   function filteredLetters() {
@@ -125,7 +119,7 @@
       .sort(dt === 'in' || dt === 'out' ? byAge : (a, b) => byAge(b, a));
   }
   const docRows = () => { const L = filteredLetters(); return L.length ? `<ul class="list reg">${L.map(letterItem).join('')}</ul>` : `<p class="empty">${dq ? 'ไม่พบงานที่ค้นหา' : filed().length ? 'ไม่มีงานในกลุ่มนี้' : 'ยังไม่มีงานในสารบรรณ ติ๊กงานที่ทำเสร็จในหน้างานที่ต้องทำ แล้วงานจะมาอยู่ที่นี่'}</p>`; };
-  const REGHEAD = '<div class="reghead" aria-hidden="true"><span>เลขรับ</span><span>เรื่อง</span><span>สถานะ</span></div>';
+  const REGHEAD = '<div class="reghead" aria-hidden="true"><span>เลขรับ</span><span>เรื่อง</span></div>';
   function vDocs() {
     const now = new Date(), n = k => filed().filter(l => k === 'all' || last(l).kind === k).length;
     const has = db.letters.length + db.jobs.length + db.logs.length + db.reminders.length;

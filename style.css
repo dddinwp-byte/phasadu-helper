@@ -65,20 +65,18 @@ dialog::backdrop{background:#0009}dialog form{display:grid;gap:14px}dialog h1{te
 .segs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--ink);margin-bottom:14px}
 .seg{border:0;border-radius:0;padding:10px 4px;line-height:1.3}.seg+.seg{border-left:1px solid var(--ink)}.seg b{display:block;font:400 1.7rem/1.2 var(--font)}
 .seg[aria-pressed=true]{background:var(--ac);color:var(--on)}
-.reg>li,.reghead{display:grid;grid-template-columns:112px minmax(0,1fr) 220px;gap:0;padding:0;align-items:stretch}
+.reg>li,.reghead{display:grid;grid-template-columns:112px minmax(0,1fr);gap:0;padding:0;align-items:stretch}
 .reghead{text-align:center;border-top:2px solid var(--ink);margin-top:16px}.reghead+div>.reg{border-top:1px solid var(--ink)}
 .reg>li>*,.reghead>*{padding:12px}.reghead>*{padding:6px 12px}
 .reg .no,.reghead>:first-child{border-right:4px double var(--red);text-align:center}.reg .no{color:var(--stamp);padding-inline:6px}
-.reg .st,.reghead>:nth-child(3){border-left:1px solid var(--line);text-align:center}.reg .st span{display:block;text-wrap:balance}
-.lbl{display:none}
-@media(max-width:640px){.reg .st:empty{display:none}}
+.lbl{display:none}.shut{display:block;color:var(--mute)}.reg>li>:last-child{align-self:center}
 /* หน้าหนังสือ */
 .sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:center;margin-bottom:24px}
 .sheet dl{align-content:center}
 .stamp{justify-self:center;width:min(290px,100%);border:3px double var(--stamp);color:var(--stamp);padding:10px 16px;transform:rotate(-1.2deg)}
 .stamp b{display:block;text-align:center;font:400 1.05rem/1.5 var(--font)}.stamp dt{color:inherit}.stamp dd{border-bottom:1px dotted;text-align:center}
 /* ระยะเวลาเป็นข้อมูลรอง: ตัวเล็ก สีจาง ไม่มีกรอบ */
-.now{display:grid;gap:8px;text-align:center}.reg .st{font-size:.88rem;color:var(--mute)}
+.now{display:grid;gap:8px;text-align:center}
 .overdue>a{color:var(--red)}.soon>a{color:var(--amb)}
 .now .row{justify-content:center}.now .row button{min-width:150px}
 /* เส้นเวลา: ซ้ายอยู่กับเรา ขวาอยู่กับผู้อื่น */
@@ -95,7 +93,7 @@ button.ev{border:0;padding:3px 8px;margin:0 -8px;min-height:44px;align-self:star
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:2px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}#toast.on{opacity:1}
 @media(max-width:640px){
 main{padding:24px 16px 64px}.brand{font-size:1.25rem}
-.reghead{display:none}.reg>li{grid-template-columns:86px minmax(0,1fr)}.reg .no{grid-row:1/4;padding-inline:4px}.reg>li>*{padding:8px 0 0 12px}.reg .no{padding-top:12px;font-size:.95rem}.reg .st{border:0;text-align:left}.lbl{display:block;font-weight:400;font-size:.85rem}.reg>li>:last-child,.reg>li>:nth-last-child(2):not(.no){padding-bottom:10px}
+.reghead{display:none}.reg>li{grid-template-columns:86px minmax(0,1fr)}.reg>li>*{padding:9px 0 9px 12px}.reg .no{padding-inline:4px;font-size:.95rem}.lbl{display:block;font-weight:400;font-size:.85rem}
 .seg b{font-size:1.4rem}.seg{font-size:.95rem}
 .sheet{grid-template-columns:minmax(0,1fr)}.sheet .stamp{order:-1}
 .sides{display:none}.tl::before{left:16px}.tl>li{grid-template-columns:34px minmax(0,1fr)}.tl .dot{grid-column:1}
