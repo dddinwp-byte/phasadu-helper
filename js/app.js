@@ -294,6 +294,11 @@
     else if (st.saving) el.textContent = 'กำลังบันทึก…';
   }
   const gated = () => book && !code;
+  // ป้ายบนแท็บสารบรรณ: จำนวนงานที่เสนอ/ส่งไปแล้วและยังไม่ปิด ไม่มีก็ไม่ขึ้นป้าย
+  function tabCount() {
+    const a = $('nav a[href="#docs"]'), n = filed().filter(l => !isShut(l)).length; a.querySelector('.count')?.remove();
+    if (n) a.insertAdjacentHTML('beforeend', `<span class="count"><span class="sr"> ส่งไปแล้ว </span>${n > 99 ? '99+' : n}<span class="sr"> เรื่อง</span></span>`);
+  }
   function render() {
     late = false;
     document.body.classList.toggle('gate', !!gated());
@@ -309,6 +314,7 @@
     for (const e of fields()) { const v = drafts[page]?.[fkey(e)]; if (v) { e.value = v; if (e.selectedIndex === -1) e.selectedIndex = 0; } }
     if (sel) $('#view ' + sel)?.focus({ preventScroll: true });
     document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    tabCount();
     if (!verMsg) checkVersion(); // เปิดหน้าตั้งค่าตรงๆ ตรวจให้ครั้งแรก
   }
 

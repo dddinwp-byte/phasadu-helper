@@ -16,6 +16,7 @@ a{color:var(--ac);text-underline-offset:4px;text-decoration-color:var(--line)}
 nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;grid-column:2;grid-row:1}
 nav a{padding:9px 2px;min-height:44px;border-radius:14px 14px 0 0;text-decoration:none;color:#ffffffc7;white-space:nowrap;transition:background .2s}
 nav a[aria-current]{background:var(--page);color:var(--ink)}
+nav a{position:relative}.count{position:absolute;top:-4px;right:-3px;min-width:20px;padding:0 5px;border-radius:99px;background:#c3ceef;color:#1b2436;font-size:.78rem;line-height:20px;text-align:center;box-shadow:0 0 0 2px var(--cover)}
 @media(max-width:359px){nav{gap:2px}nav a{font-size:.9rem;padding-block:10px}}
 main{max-width:820px;margin:0 auto;padding:34px 0 80px;outline:0}
 #sync:not(:empty){max-width:820px;margin:0 auto;padding:12px 16px 0;color:var(--mute);text-align:center}
@@ -112,6 +113,7 @@ main{padding:26px 16px 64px}
 /* จอ PC: กระดาษแผ่นเดียวกลางจอ แท็บกว้างเท่ากระดาษ */
 @media screen and (min-width:1000px){
 .top{grid-template-columns:44px 720px 44px;padding-top:12px;position:sticky;top:0;z-index:1}
+.count{top:4px;right:auto;left:calc(50% + 38px);box-shadow:none}
 main{max-width:none;padding:28px 28px 60px}
 .solo{max-width:808px;margin:0 auto;padding:38px 64px 56px;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 1px 2px #1b243614,0 14px 40px #1b243614}
 .solo .list,.solo .note{background:var(--page);box-shadow:none}.tl>.close>.ev{background:var(--card)}.tl .dot{box-shadow:0 0 0 4px var(--card)}.tl>.cur>.dot{background:var(--card)}
