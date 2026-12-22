@@ -96,6 +96,8 @@ test('ไฟล์สำรอง: ธงยังไม่ลงสารบร
   assert.equal(C.checkBackup(l({ draft: true, done: false })).letters[0].draft, true);
   C.checkBackup(l({}));
   assert.throws(() => C.checkBackup(l({ draft: '<b>' })));
+  C.checkBackup(l({ approvedOn: '2026-12-23' })); C.checkBackup(l({ approvedOn: '' }));
+  assert.throws(() => C.checkBackup(l({ approvedOn: '<b>' })));
   const g = moveId => ({ ...C.empty(), logs: [{ id: 'g', docId: 'a', moveId, text: 't', at: '2026-12-22T09:00', type: 'ทั่วไป' }] });
   C.checkBackup(g('m')); C.checkBackup(g(null));
   assert.throws(() => C.checkBackup(g('"><b>')));

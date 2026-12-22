@@ -172,7 +172,7 @@
     if (!l) return '<h1>ไม่พบงานนี้</h1><p><a href="#docs">กลับไปทะเบียนสารบรรณ</a></p>';
     const k = last(l).kind, got = l.moves[0].at;
     const pr = project(l.projectId), [back, backName] = backLink();
-    const info = [['โครงการ', pr && pr.name, pr && `<a href="#proj-${esc(pr.id)}">${esc(pr.name)}</a>`], ['เลขที่หนังสือ', l.docNo], ['ลงวันที่', l.docDate && C.fmtDate(l.docDate)], ['จาก', l.from], ['จะทำวันที่', k === 'in' && !l.done && l.doOn && C.fmtDate(l.doOn)], ['หมายเหตุ', l.note]].filter(x => x[1]);
+    const info = [['โครงการ', pr && pr.name, pr && `<a href="#proj-${esc(pr.id)}">${esc(pr.name)}</a>`], ['เลขที่หนังสือ', l.docNo], ['ลงวันที่', l.docDate && C.fmtDate(l.docDate)], ['จาก', l.from], ['วันที่อนุมัติ', l.approvedOn && C.fmtDate(l.approvedOn)], ['จะทำวันที่', k === 'in' && !l.done && l.doOn && C.fmtDate(l.doOn)], ['หมายเหตุ', l.note]].filter(x => x[1]);
     const stamp = `<div class="stamp"><b>${l.moves[0].who ? 'รับงาน' : 'ตั้งเรื่อง'}</b><dl><dt>เลขรับ</dt><dd>${esc(l.regNo) || '&nbsp;'}</dd><dt>วันที่</dt><dd>${C.fmtDate(got.slice(0, 10))}</dd><dt>เวลา</dt><dd>${esc(got.slice(11))} น.</dd></dl></div>`;
     return `<p class="back"><a href="#${esc(back)}">${esc(backName)}</a></p><div class="head"><h1>${esc(titleOf(l))}${urgent(l)}</h1>${btn('let-edit', id, 'แก้ไขข้อมูลงาน', 'link')}</div>
       <div class="sheet${info.length ? '' : ' one'}">${info.length ? `<dl>${info.map(([a, b, html]) => `<dt>${a}</dt><dd class="pre">${html || esc(b)}</dd>`).join('')}</dl>` : ''}${stamp}</div>
@@ -326,11 +326,13 @@
   const names = () => `<datalist id="names">${people().map(p => `<option value="${esc(pname(p))}">`).join('')}</datalist>`;
   const numFields = v => `<div class="two"><label>เลขรับสารบรรณ<input name="regNo" value="${esc(v.regNo)}" placeholder="เช่น 1234/2569" autocomplete="off"></label><label>เลขที่หนังสือ<input name="docNo" value="${esc(v.docNo)}"></label>
       <label>ลงวันที่<input name="docDate" type="date" value="${esc(v.docDate)}"></label><label>จากหน่วยงาน<input name="from" value="${esc(v.from)}"></label></div>`;
+  const approved = l => `<label>วันที่อนุมัติ (ไม่ใส่ก็ได้)<input name="approvedOn" type="date" value="${esc(l.approvedOn)}"></label>`;
   function doneForm(id) {
     const l = letter(id); if (!l) return gone();
     cur = ['done', id];
     openForm(l.draft ? 'ทำเสร็จ ลงสารบรรณ' : 'ทำเสร็จ', `<p class="mute" style="margin:0">${esc(titleOf(l))}</p>${l.draft ? numFields(l) : ''}
       <label>บันทึกงานที่ทำ (ไม่ใส่ก็ได้)<textarea name="work"></textarea></label>
+      ${approved(l)}
       <label>ขั้นต่อไป<select name="next">${opts([['out', 'เสนอ / ส่งต่อ'], ['close', 'ปิดงาน'], ['', 'เก็บไว้ในสารบรรณก่อน']], 'out')}</select></label>`,
     d => {
       const l = letter(id); if (!l) return gone();
@@ -381,7 +383,7 @@
       <label>วันเวลาที่ได้รับ<input name="at" type="datetime-local" required value="${nowAt()}"></label><div id="be" class="mute"></div>
       <label>คำสั่งการ / เกษียนที่แทงมา<textarea name="mnote"></textarea></label>`}
       <div class="two"><label>จะทำวันที่ (ไม่ใส่ก็ได้)<input name="doOn" type="date" value="${esc(v.doOn)}"></label><label>ความเร่งด่วน<select name="urgency">${opts(URGENCY, v.urgency)}</select></label></div>
-      <details${(l && !l.draft) || v.regNo || v.docNo || v.docDate || v.from || v.note ? ' open' : ''}><summary>เลขหนังสือ / หมายเหตุ (ใส่ทีหลังได้)</summary>${numFields(v)}
+      <details${(l && !l.draft) || v.regNo || v.docNo || v.docDate || v.from || v.note || v.approvedOn ? ' open' : ''}><summary>เลขหนังสือ / หมายเหตุ (ใส่ทีหลังได้)</summary>${numFields(v)}${l ? approved(l) : ''}
       <label>หมายเหตุ<textarea name="note">${esc(v.note)}</textarea></label></details>`,
     d => {
       const { at, who, mnote, project: pick, projName, ...x } = d;
@@ -414,7 +416,7 @@
     // แตะขั้นไหนก็จดงานของขั้นนั้นได้ ส่วนการแก้ไขขั้นตอนพับไว้
     openForm(title, `<p class="mute" style="margin:0">${esc(titleOf(l))}${m ? ' · ' + C.fmtAt(m.at) : ''}</p>
       ${L.length ? `<ul class="list notes">${L.map(x => `<li><button type="button" class="ev" title="แตะเพื่อแก้ไข" data-log="${esc(x.id)}"><span class="mute">${C.fmtAt(x.at)}</span><span class="pre">${esc(x.text)}</span></button></li>`).join('')}</ul>` : ''}
-      ${m || shut ? `<label>บันทึกงาน${shut ? 'ก่อนปิด (ไม่ใส่ก็ได้)' : ''}<textarea name="work"></textarea></label>` : ''}${m ? '<details><summary>แก้ไขขั้นตอนนี้</summary>' : ''}
+      ${m || shut ? `<label>บันทึกงาน${shut ? 'ก่อนปิด (ไม่ใส่ก็ได้)' : ''}<textarea name="work"></textarea></label>` : ''}${shut ? approved(l) : ''}${m ? '<details><summary>แก้ไขขั้นตอนนี้</summary>' : ''}
       ${out && !m ? `<label>ส่งถึง<select name="person">${opts([...P.map(p => [p.id, pname(p)]), ['other', 'พิมพ์ชื่ออื่น…']], P[0]?.id || 'other')}</select></label>
         <div id="other"><label>ชื่อผู้รับ<input name="who"></label><label class="check"><input type="checkbox" name="keep" checked> เก็บชื่อนี้ไว้ในรายชื่อ</label></div>`
         : kind === 'close' ? '' : `<label>${out ? 'ส่งถึง' : 'รับจากใคร'}<input name="who" list="names" value="${esc(v.who)}"${out ? ' required' : ''}></label>${names()}`}
@@ -431,7 +433,7 @@
       if (p) x.who = pname(p); else if (out && !x.who) return 'กรุณาใส่ชื่อผู้รับ';
       const moves = m ? l.moves.map(y => y.id === mid ? { ...y, ...x } : y) : [...l.moves, { id: nid, kind, createdAt: new Date().toISOString(), ...x }];
       const bad = !same && C.checkMoves(moves, nowAt()); if (bad) return bad;
-      l.moves = moves; if (!m) { l.doOn = d.doOn || ''; if (kind === 'in') l.done = false; } // รับกลับมาคือมีงานต้องทำอีก ส่วน ออกจากมือเราแล้ว วันทำเดิมไม่ใช้ต่อ
+      l.moves = moves; if (shut) l.approvedOn = d.approvedOn; if (!m) { l.doOn = d.doOn || ''; if (kind === 'in') l.done = false; } // รับกลับมาคือมีงานต้องทำอีก ส่วน ออกจากมือเราแล้ว วันทำเดิมไม่ใช้ต่อ
       if (out && !m && !p && d.keep && !db.people.some(q => pname(q) === x.who)) addPerson(x.who, '');
       if (d.work) addLog({ docId: id, moveId: nid }, d.work, 'ทั่วไป');
       commit(m ? (d.work ? 'บันทึกแล้ว ' + C.fmtAt(nowAt()) : 'แก้ไขแล้ว') : out ? `บันทึกว่าส่งถึง ${x.who} แล้ว` : kind === 'close' ? 'ปิดงานแล้ว' : 'รับกลับแล้ว อยู่ในหน้างาน');
@@ -527,9 +529,9 @@
     'let-redo': id => { const l = letter(id); if (!l) return gone(); l.done = false; if (l.moves.length === 1) l.draft = true; commit('กลับไปอยู่ในหน้างานแล้ว'); }, // เพิ่งรับครั้งแรก ถอยออกจากสารบรรณด้วย
     'let-tab': id => { dt = id; render(); },
     'move-edit': (id, el) => moveForm(el.dataset.job, '', id),
-    'let-csv': () => { const now = nowAt(); download(`ทะเบียนสารบรรณ-${C.ymd(new Date())}.csv`, C.makeCSV([['เลขรับสารบรรณ', 'เลขที่หนังสือ', 'ลงวันที่', 'เรื่อง', 'จาก', 'ความเร่งด่วน', 'รับครั้งแรก', 'ส่งล่าสุดถึง', 'ส่งล่าสุดเมื่อ', 'สถานะ', 'รวมอยู่กับเรา', 'โครงการ'], ...filteredLetters().map(l => {
+    'let-csv': () => { const now = nowAt(); download(`ทะเบียนสารบรรณ-${C.ymd(new Date())}.csv`, C.makeCSV([['เลขรับสารบรรณ', 'เลขที่หนังสือ', 'ลงวันที่', 'เรื่อง', 'จาก', 'ความเร่งด่วน', 'รับครั้งแรก', 'ส่งล่าสุดถึง', 'ส่งล่าสุดเมื่อ', 'สถานะ', 'รวมอยู่กับเรา', 'โครงการ', 'วันที่อนุมัติ'], ...filed().sort((a, b) => byAge(b, a)).map(l => { // ปุ่มอยู่ในหน้าตั้งค่า จึงส่งออกครบทุกงาน ไม่ตามช่องที่เลือกค้างไว้ในทะเบียน
       const o = l.moves.filter(m => m.kind === 'out').pop();
-      return [l.regNo, l.docNo, l.docDate && C.fmtDate(l.docDate), titleOf(l), l.from, l.urgency, C.fmtAt(l.moves[0].at), o?.who, o && C.fmtAt(o.at), place(l), C.totalText(l.moves, 'in', now), project(l.projectId)?.name];
+      return [l.regNo, l.docNo, l.docDate && C.fmtDate(l.docDate), titleOf(l), l.from, l.urgency, C.fmtAt(l.moves[0].at), o?.who, o && C.fmtAt(o.at), place(l), C.totalText(l.moves, 'in', now), project(l.projectId)?.name, l.approvedOn && C.fmtDate(l.approvedOn)];
     })]), 'text/csv'); },
     'per-edit': id => personForm(find('people', id)),
     'per-up': id => { const L = people(), i = L.findIndex(p => p.id === id); if (i > 0) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; L.forEach((p, n) => { p.order = n + 1; }); commit(); } },

@@ -135,7 +135,7 @@
     const list = (v, f) => v == null || (Array.isArray(v) && v.every(i => i && f(i)));
     const ok = x && x.version === 1 && [x.jobs, x.logs, x.reminders].every(Array.isArray) &&
       list(x.people, p => id(p.id) && str(p.name) && opt(p.role)) &&
-      list(x.letters, l => id(l.id) && str(l.title) && str(l.createdAt) && made(l.createdAt) && made(l.deletedAt) && link(l.jobId) && link(l.projectId) && (!l.docDate || date(l.docDate)) && (!l.doOn || date(l.doOn)) && [l.draft, l.done].every(v => v == null || typeof v === 'boolean') &&
+      list(x.letters, l => id(l.id) && str(l.title) && str(l.createdAt) && made(l.createdAt) && made(l.deletedAt) && link(l.jobId) && link(l.projectId) && (!l.docDate || date(l.docDate)) && (!l.doOn || date(l.doOn)) && (!l.approvedOn || date(l.approvedOn)) && [l.draft, l.done].every(v => v == null || typeof v === 'boolean') &&
         [l.docNo, l.regNo, l.from, l.urgency, l.note].every(opt) && Array.isArray(l.moves) && l.moves.length > 0 &&
         l.moves.every(m => m && id(m.id) && ['in', 'out', 'close'].includes(m.kind) && at(m.at) && made(m.createdAt) && [m.who, m.action, m.note].every(opt))) &&
       (x.holidays == null || (Array.isArray(x.holidays) && x.holidays.every(h => h && date(h.id) && str(h.name)))) &&
