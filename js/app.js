@@ -111,22 +111,23 @@
   // หน้าจอไม่บอกระยะเวลา ตัวเลขเต็มอยู่ในไฟล์ CSV
   const whereNow = l => last(l).kind === 'out' ? `อยู่ที่ ${last(l).who}` : 'อยู่กับเรา';
   const urgent = l => l.urgency && l.urgency !== 'ปกติ' ? ` <span class="tag hot">${esc(l.urgency)}</span>` : '';
-  // แถวแบบเดียวกับแท็บงาน: ชื่องาน เลขรับถ้ามี และที่อยู่ล่าสุดถ้ายังไม่ปิด รายละเอียดอยู่ในหน้างาน
-  function letterItem(l) {
-    const shut = last(l).kind === 'close';
-    return `<li><div class="grow">${docLink(l.id)}${shut ? '' : urgent(l)}${l.regNo ? ` <span class="mute no">${esc(l.regNo)}</span>` : ''}</div>${shut ? '' : `<span class="when mute">${esc(whereNow(l))}</span>`}</li>`;
-  }
-  const byAge = (a, b) => last(a).at.localeCompare(last(b).at);
-  // ส่งไปแล้ว: ค้างนานสุดอยู่บน, ปิดแล้ว: เพิ่งปิดอยู่บน
+  // แถวแบบเดียวกับแท็บงาน: ชื่องาน กับเลขรับถ้ามี งานอยู่ที่ใครบอกไว้ที่หัวกลุ่ม รายละเอียดอยู่ในหน้างาน
+  const letterItem = l => `<li><div class="grow">${docLink(l.id)}${isShut(l) ? '' : urgent(l)}${l.regNo ? ` <span class="mute no">${esc(l.regNo)}</span>` : ''}</div></li>`;
+  const byAge = (a, b) => last(a).at.localeCompare(last(b).at) || (last(a).createdAt || '').localeCompare(last(b).createdAt || ''); // เวลาเดียวกันดูว่าบันทึกอันไหนก่อน
+  // ส่งไปแล้ว: ส่งก่อนอยู่บน, ปิดแล้ว: เพิ่งปิดอยู่บน
   function filteredLetters(kind) {
     const q = dq.toLowerCase();
     return filed().filter(l => last(l).kind === kind && [titleOf(l), l.docNo, l.regNo, l.from, l.note, ...l.moves.flatMap(m => [m.who, m.note])].join(' ').toLowerCase().includes(q))
       .sort(kind === 'out' ? byAge : (a, b) => byAge(b, a));
   }
   const FILED = { out: 'ส่งไปแล้ว', close: 'ปิดแล้ว' };
-  // "ทั้งหมด" แยกเป็นสองกลุ่มมีหัวกำกับ แถวจึงไม่ต้องบอกสถานะซ้ำ
-  const docRows = () => Object.entries(FILED).filter(([k]) => dt === 'all' || dt === k).map(([k, t]) => [t, filteredLetters(k)]).filter(([, L]) => L.length)
-    .map(([t, L]) => `${dt === 'all' ? `<h3 class="day">${t}</h3>` : ''}<ul class="list slim tap">${L.map(letterItem).join('')}</ul>`).join('') || (dq ? '<p class="empty">ไม่พบงานที่ค้นหา</p>' : '');
+  // งานที่ส่งไปแล้วแยกกลุ่มตามคนที่ถืองานอยู่ มีเลขลำดับตามที่ส่งก่อนหลัง คนที่ถืองานเก่าสุดอยู่บน
+  function docRows() {
+    const sent = new Map(), shut = dt === 'out' ? [] : filteredLetters('close');
+    if (dt !== 'close') for (const l of filteredLetters('out')) { const w = whereNow(l).trim(); sent.set(w, [...(sent.get(w) || []), l]); }
+    const list = (head, tag, L) => `${head ? `<h3 class="day">${esc(head)}</h3>` : ''}<${tag} class="list slim tap">${L.map(letterItem).join('')}</${tag}>`;
+    return [...sent].map(([w, L]) => list(w, 'ol', L)).join('') + (shut.length ? list(dt === 'all' && FILED.close, 'ul', shut) : '') || (dq ? '<p class="empty">ไม่พบงานที่ค้นหา</p>' : '');
+  }
   function vDocs() {
     const n = k => filed().filter(l => k === 'all' || last(l).kind === k).length;
     const has = db.letters.length + db.jobs.length + db.logs.length + db.reminders.length;

@@ -77,7 +77,7 @@ dialog::backdrop{background:#10141b99}dialog form{display:grid;gap:14px}dialog h
 .seg{border:0;border-radius:14px;padding:8px 2px;line-height:1.35;background:none;color:var(--mute)}.seg b{display:block;font:400 1.45rem/1.25 var(--font)}
 .seg[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--shade)}
 /* ทะเบียน: แถวบางแบบแท็บงาน แตะได้ทั้งแถว */
-.tap{margin-top:14px}.day+.tap{margin-top:0}.tap>li{position:relative;gap:12px}.tap .grow{-webkit-line-clamp:3}.tap .when{max-width:45%;padding:5px 0 4px;text-align:right;white-space:normal}.no{overflow-wrap:anywhere}
+.tap{margin-top:14px}.day+.tap{margin-top:0}.tap>li{position:relative;gap:12px}.tap .grow{-webkit-line-clamp:3}ol.tap{counter-reset:n}ol.tap>li{align-items:flex-start;gap:4px}ol.tap>li::before{counter-increment:n;content:counter(n) ".";flex:none;min-width:22px;padding-top:5px;color:var(--mute)}.no{overflow-wrap:anywhere}
 .tap a::after{content:"";position:absolute;inset:0 -14px}.tap a:focus-visible{outline:0}.tap a:focus-visible::after{outline:2px solid var(--stamp);outline-offset:-3px;border-radius:14px}
 /* หน้างาน */
 .sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:center;margin-bottom:26px}.sheet.one{grid-template-columns:minmax(0,1fr)}
