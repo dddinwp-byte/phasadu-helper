@@ -82,10 +82,11 @@
     const str = v => typeof v === 'string';
     const id = v => str(v) && /^[\w-]+$/.test(v);
     const date = v => str(v) && /^\d{4}-\d\d-\d\d$/.test(v);
+    const made = v => v == null || (str(v) && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v));
     const link = v => v == null || v === '' || id(v);
     const ok = x && x.version === 1 && [x.jobs, x.logs, x.reminders].every(Array.isArray) &&
-      x.jobs.every(j => j && id(j.id) && str(j.name) && Array.isArray(j.checklist) && j.checklist.every(c => c && id(c.id) && str(c.text))) &&
-      x.logs.every(l => l && id(l.id) && link(l.jobId) && str(l.text) && str(l.at) && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(l.at)) &&
+      x.jobs.every(j => j && id(j.id) && str(j.createdAt) && made(j.createdAt) && str(j.name) && Array.isArray(j.checklist) && j.checklist.every(c => c && id(c.id) && str(c.text))) &&
+      x.logs.every(l => l && id(l.id) && made(l.createdAt) && link(l.jobId) && str(l.text) && str(l.at) && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(l.at)) &&
       x.reminders.every(r => r && id(r.id) && link(r.jobId) && str(r.title) && date(r.date) &&
         (!r.time || /^\d\d:\d\d$/.test(r.time)) && ['', 'monthly', 'yearly'].includes(r.repeat || '') &&
         (r.lead == null || Number.isInteger(r.lead)));

@@ -5,21 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b5d4b">
 <title>ผู้ช่วยงานพัสดุ</title>
-<link rel="manifest" href="manifest.webmanifest">
+<meta name="claude:search" content="Thai-language reminder and activity log app for procurement and supply officers. Track jobs, document checklists and due dates, jot timestamped events, see what is overdue or waiting on others, and export to CSV or calendar. Simple green and white tool with four tabs. Also: procurement tracker, supply office logbook, to-do list.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="#/today">ผู้ช่วยงานพัสดุ</a>
+  <a class="brand" href="#today">ผู้ช่วยงานพัสดุ</a>
   <nav aria-label="เมนูหลัก">
-    <a href="#/today">วันนี้</a><a href="#/jobs">งาน</a><a href="#/log">บันทึก</a><a href="#/data">ข้อมูล</a>
+    <a href="#today">วันนี้</a><a href="#jobs">งาน</a><a href="#log">บันทึก</a><a href="#data">ข้อมูล</a>
   </nav>
 </header>
+<div id="sync" role="status"></div>
 <main id="view" tabindex="-1"></main>
 <dialog id="dlg"><form id="form" method="dialog"></form></dialog>
+<dialog id="ask" aria-labelledby="ask-text"><form method="dialog"><p id="ask-text"></p><div class="end"><button value="no">ยกเลิก</button><button value="yes" class="danger">ยืนยัน</button></div></form></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="js/core.js"></script>
+<script src="js/store.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
