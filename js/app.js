@@ -7,7 +7,10 @@
   const ACTIONS = ['เพื่อพิจารณา', 'เพื่อลงนาม', 'เพื่ออนุมัติ', 'เพื่อทราบ', 'เพื่อดำเนินการ', 'ส่งคืน'];
 
   let db = C.empty(), st = { status: 'loading' }, saver = null, cur = null, late = false;
-  const online = !!(window.claude && window.claude.use);
+  // สามแบบ: บน claude.ai เก็บกับบัญชี, บนเว็บทั่วไปซิงก์ด้วยรหัสสมุด, เปิดจากไฟล์เก็บในเครื่องนี้
+  const claude = window.claude && window.claude.use ? window.claude : null;
+  const book = !claude && location.protocol.startsWith('http') ? window.Sync : null, code = book ? book.code() : '';
+  const online = !!(claude || code);
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const nowAt = () => { const d = new Date(); return `${C.ymd(d)}T${C.hm(d)}`; };
   // แอปมีแค่สารบรรณ ส่วนงานและบันทึกทั่วไปจากรุ่นก่อน (db.jobs, logs ที่ไม่มี docId) เก็บไว้เฉยๆ ไม่ลบ อยู่ในไฟล์สำรองและ CSV
@@ -198,7 +201,9 @@
     <li><div class="grow"><a href="#holidays">วันหยุดราชการ</a><div class="mute">ใส่ไว้ ${db.holidays.length} วัน ใช้คำนวณวันทำการ</div></div></li>
     <li><div class="grow"><a href="#trash">ถังขยะ</a><div class="mute">${trashed().length} รายการ</div></div></li></ul>
     ${st.broken ? `<p class="note danger">อ่านข้อมูลเดิมในเครื่องไม่ได้ แอปจึงหยุดบันทึกเพื่อไม่ให้ทับของเดิม ${btn('raw', '', 'ดาวน์โหลดข้อมูลดิบ', '')} แล้วกู้คืนจากไฟล์สำรองด้านล่าง</p>` : ''}
-    <h2>สำรองและกู้คืน</h2><p>${online ? 'ข้อมูลเก็บออนไลน์กับหน้าเว็บนี้ แยกเป็นของแต่ละบัญชี เปิดจากเครื่องไหนด้วยบัญชี Claude เดิมก็เห็นข้อมูลชุดเดียวกัน ถ้าลบหน้าเว็บนี้ ข้อมูลจะถูกลบไปด้วย จึงควรมีไฟล์สำรองไว้' : 'ข้อมูลเก็บอยู่ในเบราว์เซอร์นี้เท่านั้น ไม่ได้ส่งขึ้นเซิร์ฟเวอร์ใด ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย จึงควรสำรองเป็นประจำ'}</p>
+    ${code ? `<h2>ใช้กับเครื่องอื่น</h2><p>เปิดลิงก์นี้ในมือถือหรือคอมพิวเตอร์อีกเครื่อง จะเห็นข้อมูลชุดเดียวกัน ใครมีลิงก์หรือรหัสนี้ก็เปิดสมุดได้ จึงอย่าส่งให้คนอื่น</p>
+    <div class="row">${btn('code-link', '', 'คัดลอกลิงก์', 'pri')}${btn('code-show', '', 'ดูรหัสสมุด', '')}${btn('code-out', '', 'ออกจากเครื่องนี้')}</div>` : ''}
+    <h2>สำรองและกู้คืน</h2><p>${code ? 'ข้อมูลอยู่ในเครื่องนี้และสำเนาออนไลน์ที่เข้ารหัสไว้ เปิดอ่านได้ด้วยรหัสสมุดเท่านั้น ควรมีไฟล์สำรองไว้เผื่อรหัสหาย' : online ? 'ข้อมูลเก็บออนไลน์กับหน้าเว็บนี้ แยกเป็นของแต่ละบัญชี เปิดจากเครื่องไหนด้วยบัญชี Claude เดิมก็เห็นข้อมูลชุดเดียวกัน ถ้าลบหน้าเว็บนี้ ข้อมูลจะถูกลบไปด้วย จึงควรมีไฟล์สำรองไว้' : 'ข้อมูลเก็บอยู่ในเบราว์เซอร์นี้เท่านั้น ไม่ได้ส่งขึ้นเซิร์ฟเวอร์ใด ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย จึงควรสำรองเป็นประจำ'}</p>
     ${online ? '' : `<p class="mute">สำรองล่าสุด: ${db.lastBackup ? C.fmtAt((d => `${C.ymd(d)}T${C.hm(d)}`)(new Date(db.lastBackup))) : 'ยังไม่เคย'}</p>`}
     <div class="row">${canDownload() ? btn('backup', '', 'สำรองข้อมูล', 'pri') : ''}<button type="button" data-act="restore">กู้คืนจากไฟล์</button><input type="file" id="file" accept=".json,application/json" hidden></div>
     ${canDownload() && filed().length ? `<h2>ส่งออกทะเบียน</h2>${btn('let-csv', '', 'ส่งออกทะเบียนเป็น Excel (CSV)', '')}` : ''}
@@ -208,8 +213,29 @@
   const WAIT = {
     loading: 'กำลังโหลดข้อมูล…',
     slow: 'ยังเชื่อมต่อข้อมูลไม่ได้ กำลังลองต่อให้ กรุณาตรวจอินเทอร์เน็ต',
+    missing: 'ไม่พบสมุดของรหัสนี้ในฐานข้อมูลออนไลน์',
     off: 'เปิดข้อมูลในมุมมองนี้ไม่ได้ กรุณาลงชื่อเข้าใช้ Claude แล้วเปิดลิงก์นี้อีกครั้ง หรือขอสิทธิ์ Contributor จากเจ้าของหน้าเว็บ',
   };
+  // เปิดครั้งแรกบนเครื่องนี้: ใส่รหัสเดิม หรือสร้างสมุดใหม่
+  let fresh = '', gateMsg = '';
+  const bookLink = c => `${location.origin}${location.pathname}#k=${book.show(c)}`;
+  const vGate = () => fresh ? `<div class="head"><h1>รหัสสมุดของคุณ</h1></div><p class="code">${book.show(fresh)}</p>
+      <p>จดหรือคัดลอกเก็บไว้ก่อน ใช้เปิดสมุดเล่มนี้ในเครื่องอื่น ถ้ารหัสหายและไม่มีเครื่องไหนเปิดค้างไว้ จะไม่มีใครกู้ข้อมูลให้ได้</p>
+      <div class="row">${btn('code-copy', '', 'คัดลอกรหัส', '')}${btn('code-start', '', 'เก็บรหัสแล้ว เริ่มใช้', 'pri')}</div>`
+    : `<div class="head"><h1>เปิดสมุดสารบรรณ</h1></div>
+      <form class="quick" data-form="code"><label>รหัสสมุด<input name="text" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></label><p class="danger" role="alert"${gateMsg ? '' : ' hidden'}>${esc(gateMsg)}</p><button class="pri">เปิดสมุด</button></form>
+      <h2>ยังไม่มีรหัส</h2><p class="under">${btn('code-new', '', 'สร้างสมุดใหม่', '')}</p>`;
+  async function openBook(c, make) {
+    gateMsg = '';
+    try {
+      if (!c) gateMsg = 'รหัสไม่ถูกต้อง กรุณาตรวจตัวอักษรอีกครั้ง';
+      else if (!await (make ? book.create(c) : book.check(c))) gateMsg = make ? 'มีสมุดอยู่แล้ว ใช้รหัสของสมุดเดิมเปิด' : 'ไม่พบสมุดของรหัสนี้';
+      else if (make) fresh = c;
+      else { book.remember(c); history.replaceState(null, '', '#todo'); location.reload(); return; }
+    } catch (e) { gateMsg = 'เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่'; }
+    render();
+  }
+  async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch (e) { await ask(text); } }
   // ข้อความที่พิมพ์ค้างในหน้าหลัก เก็บไว้ข้ามการวาดหน้าใหม่
   const fields = () => [...document.querySelectorAll('#view form [name]:not([type=hidden])')];
   const fkey = e => e.form.dataset.form + '.' + e.name;
@@ -221,9 +247,12 @@
   function status() {
     const el = $('#sync'); el.replaceChildren(); el.className = '';
     if (st.failed) {
-      el.className = 'danger'; el.textContent = online ? `ยังไม่ได้บันทึก ${st.failed} รายการ อย่าเพิ่งปิดหน้านี้ ` : 'บันทึกไม่สำเร็จ พื้นที่เก็บข้อมูลเต็มหรือถูกปิด กรุณาสำรองข้อมูลทันที';
-      if (online) { const b = document.createElement('button'); b.dataset.act = 'retry'; b.textContent = 'ลองใหม่'; el.append(b); }
+      el.className = 'danger'; el.textContent = claude ? `ยังไม่ได้บันทึก ${st.failed} รายการ อย่าเพิ่งปิดหน้านี้ ` : 'บันทึกไม่สำเร็จ พื้นที่เก็บข้อมูลเต็มหรือถูกปิด กรุณาสำรองข้อมูลทันที';
+      if (claude) { const b = document.createElement('button'); b.dataset.act = 'retry'; b.textContent = 'ลองใหม่'; el.append(b); }
     } else if (st.status === 'lost') { el.className = 'danger'; el.textContent = 'การเชื่อมต่อข้อมูลหลุด กรุณาโหลดหน้านี้ใหม่'; }
+    else if (st.gone) { el.className = 'danger'; el.textContent = 'ไม่พบสมุดนี้ในฐานข้อมูลออนไลน์ ข้อมูลในเครื่องนี้ยังอยู่ กรุณากด ⋯ แล้วสำรองข้อมูลไว้'; }
+    else if (st.away && navigator.onLine) el.textContent = 'ติดต่อฐานข้อมูลออนไลน์ไม่ได้ ข้อมูลเก็บไว้ในเครื่องนี้ก่อน ถ้าเป็นนาน ให้เข้า supabase.com แล้วกด Resume project';
+    else if (st.offline) el.textContent = `ออฟไลน์อยู่ บันทึกไว้ในเครื่องแล้ว ${st.offline} รายการ จะส่งขึ้นเองเมื่อต่อเน็ตได้`;
     else if (st.saving) el.textContent = 'กำลังบันทึก…';
   }
   // จอ PC: รายการอยู่ซ้าย รายละเอียดงานอยู่ขวา แต่ละฝั่งเลื่อนแยกกัน
@@ -231,8 +260,11 @@
   const markRow = () => { for (const a of document.querySelectorAll('#left li a[href^="#doc-"]')) { if (a.closest('.mute')) continue; // ลิงก์ในเตือนความจำไม่ใช่แถวของงาน
     const on = a.hash === location.hash; a.closest('li').classList.toggle('sel', on); if (on) a.setAttribute('aria-current', 'true'); } };
   let shown = {};
+  const gated = () => book && !code;
   function render() {
     late = false;
+    document.body.classList.toggle('gate', !!gated());
+    if (gated()) { $('#view').className = ''; $('#view').innerHTML = `<div class="solo">${vGate()}</div>`; return; }
     const h = location.hash.slice(1), id = h.startsWith('doc-') ? h.slice(4) : '', V = { todo: vTodo, docs: vDocs, people: vPeople, data: vData, trash: vTrash, holidays: vHolidays }, name = id ? 'docs' : Object.hasOwn(V, h) ? h : 'todo';
     if (!id && (name === 'todo' || name === 'docs')) from = name;
     const split = wide.matches && !WAIT[st.status] && (id || name === from);
@@ -424,9 +456,9 @@
     d => { const l = find('logs', id); if (!l) return gone(); d.at = d.at.slice(0, 16); Object.assign(l, d, { editedAt: new Date().toISOString() }); commit('แก้ไขแล้ว'); },
     async () => { const l = find('logs', id); if (l) trash(l); commit('ย้ายไปถังขยะแล้ว'); return true; });
   }
-  const canDownload = () => !online || !!saver;
+  const canDownload = () => !claude || !!saver;
   async function download(name, text, type) {
-    if (online) {
+    if (claude) {
       try { return (await saver.save({ filename: name, data: text })).status === 'saved'; }
       catch (e) { if (e.code !== 'declined') toast('บันทึกไฟล์ในมุมมองนี้ไม่ได้ ลองเปิดหน้านี้ในเบราว์เซอร์บนคอมพิวเตอร์'); return false; }
     }
@@ -490,6 +522,16 @@
       if (!await download(`สำรองสารบรรณ-${C.ymd(new Date())}.json`, JSON.stringify({ ...db, lastBackup: at }, null, 2), 'application/json')) return;
       db.lastBackup = at; commit('สร้างไฟล์สำรองแล้ว');
     },
+    'code-new': () => openBook(book.draft(), true),
+    'code-copy': () => copy(book.show(fresh), 'คัดลอกรหัสแล้ว'),
+    'code-start': () => openBook(fresh),
+    'code-link': () => copy(bookLink(code), 'คัดลอกลิงก์แล้ว'),
+    'code-show': () => ask(`รหัสสมุด: ${book.show(code)}`),
+    'code-out': async () => {
+      const n = book.unsent();
+      if (!await ask(`ออกจากเครื่องนี้? ข้อมูลในเครื่องนี้จะถูกลบ แต่ข้อมูลออนไลน์ยังอยู่${n ? ` และมี ${n} รายการที่ยังไม่ได้ส่งขึ้น จะหายไป` : ''} ต้องใช้รหัสสมุดเพื่อเปิดอีกครั้ง`)) return;
+      book.forget(); location.reload();
+    },
     raw: () => download('ข้อมูลดิบ.txt', store.raw(), 'text/plain'),
     retry: () => store.retry(),
     restore: () => $('#file').click(),
@@ -499,6 +541,7 @@
   document.addEventListener('submit', e => {
     const f = e.target, k = f.dataset.form; if (!k) return;
     e.preventDefault(); const d = new FormData(f), text = d.get('text').trim(); if (!text) return;
+    if (k === 'code') return openBook(book.readCode(text));
     f.reset(); drafts[page] = {};
     if (k === 'hol') { const id = d.get('date'); db.holidays = db.holidays.filter(h => h.id !== id).concat({ id, name: text }); commit('เพิ่มวันหยุดแล้ว'); }
     else if (k === 'person') { addPerson(text, d.get('role').trim()); commit('เพิ่มรายชื่อแล้ว'); }
@@ -515,7 +558,7 @@
     } catch (err) { toast(err instanceof SyntaxError ? 'อ่านไฟล์ไม่ได้ กรุณาเลือกไฟล์สำรองนามสกุล .json' : err.message); }
     e.target.value = '';
   });
-  window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); if (!$('#left')) $('#view').scrollTop = 0; });
+  window.addEventListener('hashchange', () => { if (book && location.hash.startsWith('#k=')) return location.reload(); render(); scrollTo(0, 0); if (!$('#left')) $('#view').scrollTop = 0; });
   // ข้อมูลจากอีกเครื่องเข้ามา: ถ้ากำลังพิมพ์อยู่ รอให้พิมพ์เสร็จก่อนค่อยวาดหน้าใหม่
   const refresh = () => { if (typing()) late = true; else render(); };
   wide.addEventListener('change', refresh);
@@ -536,17 +579,26 @@
     openers[k](id, ...rest);
     for (const [n, v] of Object.entries(values)) if ($('#form').elements[n]) $('#form').elements[n].value = v;
   }
-  const store = online ? Store.cloud(window.claude, hooks) : Store.local(hooks);
+  const store = claude ? Store.cloud(claude, hooks) : code ? book.store(code, hooks) : Store.local(hooks);
   function boot(d) {
     drafts = d?.drafts || {}; reopen = d?.form || null;
-    render(); store.start();
-    if (online) window.claude.use('downloads').then(x => { saver = x; if (st.status === 'ready') refresh(); }).catch(() => {});
+    if (book && location.hash.startsWith('#k=')) return fromLink();
+    render(); if (gated()) return; store.start();
+    if (claude) claude.use('downloads').then(x => { saver = x; if (st.status === 'ready') refresh(); }).catch(() => {});
+  }
+  async function fromLink() { // เปิดจากลิงก์ที่มีรหัส เอารหัสออกจากแถบที่อยู่ทันที
+    const c = book.readCode(location.hash); history.replaceState(null, '', '#todo');
+    if (c && c === code) return boot();
+    const n = book.unsent();
+    if (code && !await ask(`ลิงก์นี้เป็นสมุดคนละเล่มกับที่ใช้อยู่ในเครื่องนี้ เปลี่ยนไปใช้เล่มใหม่?${n ? ` มี ${n} รายการของเล่มเดิมที่ยังไม่ได้ส่งขึ้น จะหายไป` : ''}`)) return boot();
+    render(); if (code) { if (!c || !await book.check(c).catch(() => false)) { toast('เปิดสมุดจากลิงก์นี้ไม่ได้'); return boot(); } book.forget(); }
+    openBook(c);
   }
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => { keep(); return { drafts, form: cur && { cur: cur.map(x => x ?? null), values: Object.fromEntries(new FormData($('#form'))) } }; });
   if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 
-  if (!online && location.protocol.startsWith('http')) {
+  if (book) {
     const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.append(l);
     navigator.serviceWorker?.register('sw.js').catch(() => {});
   }

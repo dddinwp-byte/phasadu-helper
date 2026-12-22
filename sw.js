@@ -1,6 +1,6 @@
 // ใช้ของใหม่จากเน็ตก่อน ถ้าออฟไลน์ค่อยใช้ของที่เก็บไว้
-const CACHE = 'phasadu-v28';
-const FILES = ['./', 'index.html', 'style.css', 'js/core.js', 'js/store.js', 'js/app.js', 'icon.svg', 'fonts/sarabun-thai-400-normal.woff2', 'fonts/sarabun-latin-400-normal.woff2', 'manifest.webmanifest'];
+const CACHE = 'phasadu-v29';
+const FILES = ['./', 'index.html', 'style.css', 'js/core.js', 'js/store.js', 'js/sync.js', 'js/app.js', 'icon.svg', 'icon-180.png', 'fonts/sarabun-thai-400-normal.woff2', 'fonts/sarabun-latin-400-normal.woff2', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

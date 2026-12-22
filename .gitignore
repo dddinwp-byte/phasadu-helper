@@ -1,4 +1,6 @@
-สำรองงานพัสดุ-*.json
-บันทึกพัสดุ-*.csv
+สำรอง*.json
+ทะเบียน*.csv
+บันทึก*.csv
 *.ics
+*.zip
 node_modules/

@@ -123,6 +123,6 @@
       retry() {},
     };
   }
-  const api = { cloud, local, toUnits, fromUnits };
+  const api = { cloud, local, toUnits, fromUnits, valid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Store = api;
 })(this);
