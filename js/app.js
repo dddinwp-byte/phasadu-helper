@@ -133,9 +133,10 @@
       <div id="rows">${docRows()}</div>`;
   }
   const moveText = m => m.kind === 'in' ? (m.who ? `รับจาก ${m.who}` : 'ตั้งเรื่องเอง') : m.kind === 'out' ? `ส่งถึง ${m.who}${m.action ? ' ' + m.action : ''}` : 'ปิดงาน';
-  const entry = (act, id, l, title, at, tag, text) => `<button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="${act}" data-id="${esc(id)}" data-job="${esc(l.id)}">${title ? `<strong>${esc(title)}</strong>` : ''}<span class="mute"><time>${C.fmtAt(at)}</time>${tag ? ' · ' + esc(tag) : ''}</span>${text ? `<span class="pre">${esc(text)}</span>` : ''}</button>`;
+  const entry = (act, id, l, title, at, tag, text) => `<button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="${act}" data-id="${esc(id)}" data-job="${esc(l.id)}">${title ? `<strong>${esc(title)}</strong>` : ''}${at || tag ? `<span class="mute">${[at && `<time>${C.fmtAt(at)}</time>`, esc(tag)].filter(Boolean).join(' · ')}</span>` : ''}${text ? `<span class="pre">${esc(text)}</span>` : ''}</button>`;
+  // เส้นเวลาบอกแค่ลำดับ วันเวลาของแต่ละขั้นอยู่ในหน้าต่างที่แตะเปิด
   const vTimeline = l => `<h2>เส้นเวลา</h2><div class="sides" aria-hidden="true"><span>เรา</span><span>ผู้อื่น</span></div>
-      <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}"><span class="dot" aria-hidden="true">${i + 1}</span>${entry('move-edit', m.id, l, moveText(m), m.at, stepLogs(l, m.id).length ? `จดไว้ ${stepLogs(l, m.id).length}` : '', m.note)}</li>`).join('')}${last(l).kind === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>`;
+      <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}"><span class="dot" aria-hidden="true">${i + 1}</span>${entry('move-edit', m.id, l, moveText(m), '', stepLogs(l, m.id).length ? `จดไว้ ${stepLogs(l, m.id).length}` : '', m.note)}</li>`).join('')}${last(l).kind === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>`;
   // บันทึกและเตือนความจำของงานพับรวมกันในหัวข้อเดียว แตะเพื่อเปิด ไม่ขึ้นเส้นเวลา
   let notesFor = '';
   function vNotes(l) {

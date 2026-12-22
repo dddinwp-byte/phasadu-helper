@@ -97,7 +97,7 @@ dialog::backdrop{background:#10141b99}dialog form{display:grid;gap:14px}dialog h
 .ev{grid-row:1;grid-column:3}.tl>.in>.ev{grid-column:1;text-align:right}.ev strong{display:block;font-size:1.06rem;line-height:1.5}
 .tl>.close>.ev,.tl>.nowli>.ev{grid-column:1/-1;grid-row:2;text-align:center;background:var(--page);justify-self:center;padding:2px 14px}
 .nowli>div.ev{margin:0 -8px}.tl>.nowli{background:var(--page);padding-top:0}.nowli>.dot{border-style:dashed;border-color:var(--mute);width:16px;height:16px}
-button.ev{border:0;background:none;padding:3px 10px;margin:0 -8px;min-height:44px;align-self:start;text-align:left}.tl button.ev>span,.notes button.ev>span{display:block}.notes{margin-top:14px}.notes .ev{flex:1;margin:0;padding-inline:0}
+button.ev{border:0;background:none;padding:3px 10px;margin:0 -8px;min-height:44px;align-self:start;text-align:left}.tl button.ev{display:flex;flex-direction:column;margin-top:2px}.notes button.ev>span{display:block}.notes{margin-top:14px}.notes .ev{flex:1;margin:0;padding-inline:0}
 .slim button.ev{min-height:0;margin:0 0 4px;padding:5px 0 0}dialog .notes{margin:0}dialog .notes>li{padding:4px 0}dialog details>label,dialog details>.two{margin-top:12px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--page);padding:10px 20px;border-radius:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}#toast.on{opacity:1}
 @media(max-width:860px){main{padding-inline:20px}}
