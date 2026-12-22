@@ -88,6 +88,7 @@
     return n >= 7 ? 'overdue' : n >= 3 ? 'soon' : '';
   }
   const place = l => { const m = last(l); return m.kind === 'in' ? `อยู่กับเรา ${since(l)}` : m.kind === 'out' ? `อยู่ที่ ${m.who} ${since(l)}` : 'ปิดเรื่องแล้ว'; };
+  const brief = l => place(l).replace(/ \(\d+ วันทำการ\)$/, ''); // ในทะเบียนบอกแค่จำนวนวัน
   const urgent = l => l.urgency && l.urgency !== 'ปกติ' ? ` <span class="tag hot">${esc(l.urgency)}</span>` : '';
   // เรื่องเดินผ่านใครมาบ้าง เช่น หัวหน้าฝ่าย › เรา › ผอ.
   function route(l) {
@@ -99,7 +100,7 @@
     const m = last(l), k = m.kind;
     return `<li><div class="no"><span class="lbl">เลขรับ</span>${esc(l.regNo || '–').replace(/\//g, '/<wbr>')}</div>
       <div>${docLink(l.id)}${urgent(l)}<div class="mute">${[l.docNo, l.from && 'จาก ' + l.from].filter(Boolean).map(esc).join(' · ')}</div>${l.moves.length > 1 || l.moves[0].who ? `<div class="mute">${esc(route(l))}</div>` : ''}</div>
-      <div class="st"><span class="when wrap ${age(l)}">${esc(place(l))}</span><span class="mute">${k === 'in' ? 'รับ' : k === 'out' ? 'ส่ง' : 'ปิด'} ${C.fmtAt(m.at)}</span></div>
+      <div class="st"><span class="${age(l)}">${esc(brief(l))}</span><span>${k === 'in' ? 'รับ' : k === 'out' ? 'ส่ง' : 'ปิด'} ${C.fmtAt(m.at)}</span></div>
       <div class="go">${k === 'in' ? btn('let-send', l.id, 'เสนอ / ส่ง', '') : k === 'out' ? btn('let-recv', l.id, 'รับกลับ', '') : ''}</div></li>`;
   }
   const byAge = (a, b) => last(a).at.localeCompare(last(b).at);
@@ -127,14 +128,15 @@
   function vTimeline(l, logs) {
     const now = nowAt(), hol = holidays(), k = last(l).kind;
     const one = x => {
-      if (x.type === 'span') return `<li class="span"><span>${x.move.kind === 'in' ? 'อยู่กับเรา' : 'อยู่ที่ ' + esc(x.move.who)} ${C.heldText(x.move.at, x.move.end, hol)}</span></li>`;
+      if (x.type === 'span') return `<li class="span ${x.move.kind === 'in' ? 'us' : 'them'}"><span>นาน ${C.heldText(x.move.at, x.move.end, hol)}</span></li>`;
       const [cls, dot, title, at, note, acts] = x.type === 'log'
         ? ['log', '', '', x.log.at, x.log.text, btn('log-edit', x.log.id, 'แก้ไข')]
         : [x.move.kind, x.no, moveText(x.move), x.move.at, x.move.note, `<button type="button" class="link" data-act="move-edit" data-id="${esc(x.move.id)}" data-job="${esc(l.id)}">แก้ไข</button>${x.last && x.no > 1 ? `<button type="button" class="link danger" data-act="move-undo" data-id="${esc(x.move.id)}" data-job="${esc(l.id)}">ยกเลิก</button>` : ''}`];
       return `<li class="${cls}"><span class="dot" aria-hidden="true">${dot}</span><div class="ev">${title ? `<strong>${esc(title)}</strong>` : ''}<div class="mute"><time>${C.fmtAt(at)}</time>${x.type === 'log' && x.log.type !== 'ทั่วไป' ? ' · ' + esc(x.log.type) : ''}</div>${note ? `<div class="pre">${esc(note)}</div>` : ''}<div class="row">${acts}</div></div></li>`;
     };
     return `<h2>เส้นเวลา</h2><div class="sides" aria-hidden="true"><span>เรา</span><span>ผู้อื่น</span></div>
-      <ol class="tl">${C.timeline(l.moves, logs, now).map(one).join('')}${k === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>`;
+      <ol class="tl">${C.timeline(l.moves, logs, now).map(one).join('')}${k === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>
+      <p class="sum">รวมอยู่กับเรา ${C.totalText(l.moves, 'in', now)} · อยู่กับผู้อื่น ${C.totalText(l.moves, 'out', now)}</p>`;
   }
   function vDoc(id) {
     const l = letter(id);
@@ -146,8 +148,7 @@
     const stamp = `<div class="stamp"><b>${l.moves[0].who ? 'รับหนังสือ' : 'ตั้งเรื่อง'}</b><dl><dt>เลขรับ</dt><dd>${esc(l.regNo) || '&nbsp;'}</dd><dt>วันที่</dt><dd>${C.fmtDate(got.slice(0, 10))}</dd><dt>เวลา</dt><dd>${esc(got.slice(11))} น.</dd></dl></div>`;
     return `<p class="back"><a href="#docs">ทะเบียนหนังสือ</a></p><div class="head"><h1>${esc(l.title)}${urgent(l)}</h1>${btn('let-edit', id, 'แก้ไขข้อมูลหนังสือ', 'link')}</div>
       <div class="sheet"><dl>${info.map(([a, b]) => `<dt>${a}</dt><dd class="pre">${esc(b)}</dd>`).join('')}${job(l.jobId) ? `<dt>งาน</dt><dd>${jobLink(l.jobId)}</dd>` : ''}${info.length || job(l.jobId) ? '' : '<dt>ยังไม่ได้กรอกรายละเอียด</dt>'}</dl>${stamp}</div>
-      <div class="now"><strong class="${age(l)}">${esc(place(l))}</strong><div class="mute">รวมอยู่กับเรา ${C.totalText(l.moves, 'in', now)} · อยู่กับผู้อื่น ${C.totalText(l.moves, 'out', now)}</div>
-        <div class="row">${k === 'in' ? btn('let-send', id, 'เสนอ / ส่ง', 'pri') + btn('let-close', id, 'ปิดเรื่อง', '') : k === 'out' ? btn('let-recv', id, 'รับกลับ', 'pri') + btn('let-send', id, 'ส่งต่อไปที่อื่น', '') + btn('let-close', id, 'ปิดเรื่อง', '') : btn('let-recv', id, 'เปิดเรื่องอีกครั้ง', '')}</div></div>
+      <div class="now"><div class="row">${k === 'in' ? btn('let-send', id, 'เสนอ / ส่ง', 'pri') + btn('let-close', id, 'ปิดเรื่อง', '') : k === 'out' ? btn('let-recv', id, 'รับกลับ', 'pri') + btn('let-send', id, 'ส่งต่อไปที่อื่น', '') + btn('let-close', id, 'ปิดเรื่อง', '') : btn('let-recv', id, 'เปิดเรื่องอีกครั้ง', '')}</div><strong class="${age(l)}">${esc(place(l))}</strong></div>
       ${vTimeline(l, logs)}
       <h2>จดงานของเรื่องนี้</h2>${quick('', id)}
       <h2>เตือนความจำ</h2>${rem.length ? `<ul class="list">${rem.map(x => remItem(x)).join('')}</ul>` : '<p class="empty">ยังไม่มีวันครบกำหนดของเรื่องนี้</p>'}<p class="under">${btn('rem-doc', id, 'เพิ่มเตือนความจำ', '')}</p>`;
