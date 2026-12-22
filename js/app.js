@@ -82,8 +82,7 @@
     const m = last(l), k = m.kind;
     return `<li><div class="no"><span class="lbl">เลขรับ</span>${esc(l.regNo || '–').replace(/\//g, '/<wbr>')}</div>
       <div><span class="${age(l)}">${docLink(l.id)}</span>${urgent(l)}<div class="mute">${[l.docNo, l.from && 'จาก ' + l.from].filter(Boolean).map(esc).join(' · ')}</div>${l.moves.length > 1 || l.moves[0].who ? `<div class="mute">${esc(route(l))}</div>` : ''}</div>
-      <div class="st">${whereNow(l) ? `<span>${esc(whereNow(l))}</span>` : ''}${k === 'in' ? '' : `<span>${k === 'out' ? 'ส่ง' : 'ปิด'} ${C.fmtAt(m.at)}</span>`}</div>
-      <div class="go">${k === 'in' ? btn('let-send', l.id, 'เสนอ / ส่ง', '') : k === 'out' ? btn('let-recv', l.id, 'รับกลับ', '') : ''}</div></li>`;
+      <div class="st">${whereNow(l) ? `<span>${esc(whereNow(l))}</span>` : ''}${k === 'in' ? '' : `<span>${k === 'out' ? 'ส่ง' : 'ปิด'} ${C.fmtAt(m.at)}</span>`}</div></li>`;
   }
   const byAge = (a, b) => last(a).at.localeCompare(last(b).at);
   function filteredLetters() {
@@ -92,7 +91,7 @@
       .sort(dt === 'in' || dt === 'out' ? byAge : (a, b) => byAge(b, a));
   }
   const docRows = () => { const L = filteredLetters(); return L.length ? `<ul class="list reg">${L.map(letterItem).join('')}</ul>` : `<p class="empty">${dq ? 'ไม่พบหนังสือที่ค้นหา' : live('letters').length ? 'ไม่มีหนังสือในกลุ่มนี้' : 'ยังไม่มีหนังสือ เริ่มจากกด "ลงรับหนังสือ"'}</p>`; };
-  const REGHEAD = '<div class="reghead" aria-hidden="true"><span>เลขรับ</span><span>เรื่อง</span><span>สถานะ</span><span></span></div>';
+  const REGHEAD = '<div class="reghead" aria-hidden="true"><span>เลขรับ</span><span>เรื่อง</span><span>สถานะ</span></div>';
   function vDocs() {
     const now = new Date(), n = k => live('letters').filter(l => k === 'all' || last(l).kind === k).length;
     const due = live('reminders').filter(r => !r.doneAt && C.bucket(r, now) !== 'later').sort(C.byDue);
@@ -103,8 +102,7 @@
       <div class="segs filters" role="group" aria-label="กรองสถานะ">${[['in', 'อยู่กับเรา'], ['out', 'ส่งไปแล้ว'], ['close', 'ปิดแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button type="button" class="seg" data-act="let-tab" data-id="${k}" aria-pressed="${dt === k}"><b>${n(k)}</b>${t}</button>`).join('')}</div>
       <input class="filters" type="search" data-q="docs" value="${esc(dq)}" placeholder="ค้นหาเรื่อง เลขรับ เลขที่ หรือชื่อผู้รับ" aria-label="ค้นหาหนังสือ">
       ${REGHEAD}<div id="rows">${docRows()}</div>
-      ${due.length ? `<h2>เตือนความจำ (${due.length})</h2><ul class="list">${due.map(r => remItem(r, true)).join('')}</ul>` : ''}
-      <div class="row filters foot"><a href="#people">รายชื่อผู้รับ</a><a href="#data">ข้อมูลและถังขยะ</a></div>`;
+      ${due.length ? `<h2>เตือนความจำ (${due.length})</h2><ul class="list">${due.map(r => remItem(r, true)).join('')}</ul>` : ''}`;
   }
   const moveText = m => m.kind === 'in' ? (m.who ? `รับจาก ${m.who}` : 'ตั้งเรื่องเอง') : m.kind === 'out' ? `ส่งถึง ${m.who}${m.action ? ' ' + m.action : ''}` : 'ปิดเรื่อง';
   function vTimeline(l, logs) {
@@ -137,7 +135,7 @@
   const pname = p => p.role ? `${p.name} (${p.role})` : p.name;
   function vPeople() {
     const L = people();
-    return `<p class="back"><a href="#docs">ทะเบียนหนังสือ</a></p><div class="head"><h1>รายชื่อผู้รับ</h1></div><p>ผู้บังคับบัญชาหรือคนที่คุณส่งหนังสือให้บ่อย คนบนสุดจะถูกเลือกไว้ก่อนตอนส่ง</p>
+    return `<p class="back"><a href="#data">ตั้งค่า</a></p><div class="head"><h1>รายชื่อผู้รับ</h1></div><p>ผู้บังคับบัญชาหรือคนที่คุณส่งหนังสือให้บ่อย คนบนสุดจะถูกเลือกไว้ก่อนตอนส่ง</p>
       <form class="quick" data-form="person"><div class="row"><label>ชื่อ<input name="text" required placeholder="เช่น ผอ.สมชาย"></label><label>ตำแหน่ง<input name="role" placeholder="เช่น ผู้อำนวยการกอง"></label><button class="pri" style="align-self:end">เพิ่ม</button></div></form>
       ${L.length ? `<ul class="list">${L.map((p, i) => `<li><div class="grow">${esc(p.name)}<div class="mute">${esc(p.role)}</div></div><div class="row acts">${i ? btn('per-up', p.id, 'เลื่อนขึ้น') : ''}${btn('per-edit', p.id, 'แก้ไข')}</div></li>`).join('')}</ul>` : '<p class="empty">ยังไม่มีรายชื่อ</p>'}
       <p class="mute">แก้ไขหรือลบชื่อแล้ว ประวัติการส่งเดิมจะยังคงชื่อเดิม</p>`;
@@ -156,7 +154,7 @@
   const when = iso => { const d = new Date(iso); return C.fmtAt(`${C.ymd(d)}T${C.hm(d)}`); };
   function vTrash() {
     const L = trashed();
-    return `<p class="back"><a href="#data">ข้อมูลและถังขยะ</a></p><div class="head"><h1>ถังขยะ</h1>${L.length ? btn('trash-empty', '', 'ล้างถังขยะ', 'danger') : ''}</div>
+    return `<p class="back"><a href="#data">ตั้งค่า</a></p><div class="head"><h1>ถังขยะ</h1>${L.length ? btn('trash-empty', '', 'ล้างถังขยะ', 'danger') : ''}</div>
       <p>ของที่ลบจะอยู่ที่นี่จนกว่าคุณจะลบถาวร</p>
       ${L.length ? `<ul class="list">${L.map(([k, x, kind, title, info]) => `<li><div class="grow"><span class="tag">${kind}</span> <span class="pre">${esc(title)}</span><div class="mute">${esc(info)}</div><div class="mute">ลบเมื่อ ${when(x.deletedAt)}</div></div>
         <div class="row acts">${[['trash-back', 'กู้คืน', ''], ['trash-purge', 'ลบถาวร', 'link danger']].map(([a, t, c]) => `<button type="button" class="${c}" data-act="${a}" data-id="${esc(x.id)}" data-kind="${k}">${t}</button>`).join('')}</div></li>`).join('')}</ul>` : '<p class="empty">ถังขยะว่าง</p>'}`;
@@ -164,15 +162,16 @@
   function vHolidays() {
     const L = db.holidays.slice().sort((a, b) => b.id.localeCompare(a.id)), y = new Date().getFullYear();
     const years = [...new Set(L.map(h => h.id.slice(0, 4)))];
-    return `<p class="back"><a href="#data">ข้อมูลและถังขยะ</a></p><div class="head"><h1>วันหยุดราชการ</h1></div>
+    return `<p class="back"><a href="#data">ตั้งค่า</a></p><div class="head"><h1>วันหยุดราชการ</h1></div>
       <p>ใช้ตอนนับวันทำการ โดยข้ามเสาร์-อาทิตย์ให้อยู่แล้ว กรุณาใส่ตามประกาศของแต่ละปี</p>
       <form class="quick" data-form="hol"><div class="row"><label>วันที่<input name="date" type="date" required></label><label>ชื่อวันหยุด<input name="text" required placeholder="เช่น วันหยุดชดเชย"></label><button class="pri" style="align-self:end">เพิ่ม</button></div></form>
       <h2>เติมวันหยุดที่ตรงวันเดิมทุกปี</h2><div class="row">${[y, y + 1].map(n => btn('hol-fix', String(n), `เติมปี ${n + 543}`, '')).join('')}</div>
       <p class="mute">ไม่รวมวันมาฆบูชา วิสาขบูชา อาสาฬหบูชา เข้าพรรษา พืชมงคล วันหยุดชดเชย และวันหยุดพิเศษ ต้องเพิ่มเอง และควรเทียบกับประกาศอีกครั้ง</p>
       ${years.map(n => `<h2>ปี ${Number(n) + 543}</h2><ul class="list">${L.filter(h => h.id.startsWith(n)).reverse().map(h => `<li><div class="grow">${esc(h.name)}<div class="mute">${C.fmtDate(h.id)}</div></div>${btn('hol-del', h.id, 'ลบ')}</li>`).join('')}</ul>`).join('') || '<p class="empty">ยังไม่มีวันหยุด</p>'}`;
   }
-  const vData = () => `<p class="back"><a href="#docs">ทะเบียนหนังสือ</a></p><div class="head"><h1>ข้อมูลและถังขยะ</h1></div>
-    <h2>เครื่องมือ</h2><ul class="list"><li><div class="grow"><a href="#holidays">วันหยุดราชการ</a><div class="mute">ใส่ไว้ ${db.holidays.length} วัน ใช้คำนวณวันทำการ</div></div></li>
+  const vData = () => `<p class="back"><a href="#docs">ทะเบียนหนังสือ</a></p><div class="head"><h1>ตั้งค่า</h1></div>
+    <ul class="list"><li><div class="grow"><a href="#people">รายชื่อผู้รับ</a><div class="mute">${db.people.length} คน</div></div></li>
+    <li><div class="grow"><a href="#holidays">วันหยุดราชการ</a><div class="mute">ใส่ไว้ ${db.holidays.length} วัน ใช้คำนวณวันทำการ</div></div></li>
     <li><div class="grow"><a href="#trash">ถังขยะ</a><div class="mute">${trashed().length} รายการ</div></div></li></ul>
     ${st.broken ? `<p class="note danger">อ่านข้อมูลเดิมในเครื่องไม่ได้ แอปจึงหยุดบันทึกเพื่อไม่ให้ทับของเดิม ${btn('raw', '', 'ดาวน์โหลดข้อมูลดิบ', '')} แล้วกู้คืนจากไฟล์สำรองด้านล่าง</p>` : ''}
     <h2>สำรองและกู้คืน</h2><p>${online ? 'ข้อมูลเก็บออนไลน์กับหน้าเว็บนี้ แยกเป็นของแต่ละบัญชี เปิดจากเครื่องไหนด้วยบัญชี Claude เดิมก็เห็นข้อมูลชุดเดียวกัน ถ้าลบหน้าเว็บนี้ ข้อมูลจะถูกลบไปด้วย จึงควรมีไฟล์สำรองไว้' : 'ข้อมูลเก็บอยู่ในเบราว์เซอร์นี้เท่านั้น ไม่ได้ส่งขึ้นเซิร์ฟเวอร์ใด ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย จึงควรสำรองเป็นประจำ'}</p>
@@ -321,7 +320,7 @@
       const skip = db.holidays.filter(h => h.id > a && h.id < b && ![0, 6].includes(new Date(h.id + 'T00:00').getDay())).sort((x, y) => x.id.localeCompare(y.id));
       const none = []; for (let y = +a.slice(0, 4); y <= +b.slice(0, 4); y++) if (!db.holidays.some(h => h.id.startsWith(y))) none.push(y + 543);
       how.textContent = [skip.length ? 'ข้ามวันหยุด: ' + skip.map(h => `${h.name} (${C.fmtDate(h.id)})`).join(', ') : 'ไม่มีวันหยุดราชการที่ใส่ไว้ในช่วงนี้',
-        none.length ? `ยังไม่ได้ใส่วันหยุดปี ${none.join(', ')} ผลอาจคลาดเคลื่อน เพิ่มได้ที่ "ข้อมูลและถังขยะ"` : ''].filter(Boolean).join(' · ');
+        none.length ? `ยังไม่ได้ใส่วันหยุดปี ${none.join(', ')} ผลอาจคลาดเคลื่อน เพิ่มได้ที่ "ตั้งค่า"` : ''].filter(Boolean).join(' · ');
     }
     f.date.oninput = show; $('#from').oninput = $('#plus').oninput = $('#unit').oninput = calc; show();
   }
