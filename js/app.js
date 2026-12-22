@@ -316,7 +316,7 @@
   function openForm(title, body, onSave, onDelete) {
     const f = $('#form');
     f.innerHTML = `<h1 tabindex="-1" autofocus>${title}</h1>${body}<p id="err" class="danger" role="alert"></p><div class="end">${onDelete ? '<button type="button" class="link danger" id="del" style="margin-right:auto">ลบ</button>' : ''}<button type="button" id="cancel">ยกเลิก</button><button class="pri">บันทึก</button></div>`;
-    f.onsubmit = e => { e.preventDefault(); const d = Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, v.trim()])); const err = onSave(d); if (typeof err === 'string') { $('#err').textContent = err; return; } $('#dlg').close(); };
+    f.onsubmit = e => { e.preventDefault(); const d = Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, v.trim()])); const r = onSave(d); if (typeof r === 'string') { $('#err').textContent = r; return; } $('#dlg').close(); if (typeof r === 'function') r(); }; // onSave คืนข้อความ = ยังบันทึกไม่ได้, คืนฟังก์ชัน = เปิดฟอร์มถัดไปต่อเลย
     $('#cancel').onclick = () => $('#dlg').close();
     if (onDelete) $('#del').onclick = async () => { if (await onDelete()) $('#dlg').close(); };
     $('#dlg').showModal();
@@ -330,31 +330,21 @@
   const approved = (l, v = l.approvedOn, hint = ' (ไม่ใส่ก็ได้)') => `<label>วันที่อนุมัติ${hint}<input name="approvedOn" type="date" value="${esc(v)}"></label>`;
   function doneForm(id) {
     const l = letter(id); if (!l) return gone();
-    cur = ['done', id];
+    cur = ['done', id]; let next = 'out';
     openForm(l.draft ? 'ทำเสร็จ ลงสารบรรณ' : 'ทำเสร็จ', `<p class="mute" style="margin:0">${esc(titleOf(l))}</p>${l.draft ? numFields(l) : ''}
-      <label>บันทึกงานที่ทำ (ไม่ใส่ก็ได้)<textarea name="work"></textarea></label>
-      ${approved(l)}
-      <label>ขั้นต่อไป<select name="next">${opts([['out', 'เสนอ / ส่งต่อ'], ['close', 'ปิดงาน']], 'out')}</select></label>`,
+      <label>บันทึกงานที่ทำ (ไม่ใส่ก็ได้)<textarea name="work"></textarea></label>`,
     d => {
       const l = letter(id); if (!l) return gone();
-      const { next, work, ...x } = d, was = last(l).id;
-      if (next === 'close') { // ปิดงานได้เลย ไม่ต้องกรอกอีกหน้า แก้เวลาทีหลังได้ที่เส้นเวลา
-        const at = nowAt(), moves = [...l.moves, { id: uid(), kind: 'close', createdAt: new Date().toISOString(), at, who: '', note: '' }], bad = C.checkMoves(moves, at);
-        if (bad) return bad;
-        l.moves = moves;
-      }
-      Object.assign(l, x); if (next === 'close') { l.draft = false; l.doOn = ''; dt = 'close'; }
-      if (work) addLog({ docId: id, moveId: was }, work, 'ทั่วไป');
-      commit(next === 'close' ? 'ปิดงานแล้ว' : '');
-      // ต่อด้วยแบบฟอร์มส่ง ลงสารบรรณเมื่อส่งจริง ถ้ากดยกเลิก งานยังอยู่ในแท็บงาน
-      if (next === 'out') $('#dlg').addEventListener('close', () => moveForm(id, 'out'), { once: true });
+      const { work, ...x } = d;
+      Object.assign(l, x); if (work) addLog({ docId: id, moveId: last(l).id }, work, 'ทั่วไป');
+      commit('');
+      const to = next; return () => moveForm(id, to); // ลงสารบรรณเมื่อส่งหรือปิดจริงในหน้าถัดไป ถ้ากดยกเลิก งานยังอยู่ในแท็บงาน
     });
-    // เลือกปิดงาน: ใส่วันนี้เป็นวันที่อนุมัติไว้ให้เลือกต่อ เปลี่ยนใจไปเสนอ/ส่งก็เอาออก
-    const { next, approvedOn } = $('#form').elements; let auto = '';
-    next.onchange = () => {
-      if (next.value === 'close' && !approvedOn.value) approvedOn.value = auto = today();
-      else if (next.value !== 'close' && auto && approvedOn.value === auto) approvedOn.value = auto = '';
-    };
+    // กดปุ่มไหนไปหน้านั้นทันที
+    const f = $('#form'), end = f.querySelector('.end'), shut = document.createElement('button');
+    f.querySelector('.pri').textContent = 'เสนอ / ส่งต่อ'; $('#cancel').className = 'link';
+    shut.type = 'button'; shut.id = 'shut'; shut.textContent = 'ปิดงาน'; shut.onclick = () => { next = 'close'; f.requestSubmit(); next = 'out'; };
+    end.classList.add('pair'); end.prepend(shut);
   }
   function comingForm(r) {
     const id = r && r.id; cur = ['soon', id];
@@ -390,7 +380,7 @@
       <label>วันเวลาที่ได้รับ<input name="at" type="datetime-local" required value="${nowAt()}"></label><div id="be" class="mute"></div>
       <label>คำสั่งการ / เกษียนที่แทงมา<textarea name="mnote"></textarea></label>`}
       <div class="two"><label>จะทำวันที่ (ไม่ใส่ก็ได้)<input name="doOn" type="date" value="${esc(v.doOn)}"></label><label>ความเร่งด่วน<select name="urgency">${opts(URGENCY, v.urgency)}</select></label></div>
-      <details${(l && !l.draft) || v.regNo || v.docNo || v.docDate || v.from || v.note || v.approvedOn ? ' open' : ''}><summary>เลขหนังสือ / หมายเหตุ (ใส่ทีหลังได้)</summary>${numFields(v)}${l ? approved(l) : ''}
+      <details${(l && !l.draft) || v.regNo || v.docNo || v.docDate || v.from || v.note || v.approvedOn ? ' open' : ''}><summary>เลขหนังสือ / หมายเหตุ (ใส่ทีหลังได้)</summary>${numFields(v)}${l && (!l.draft || l.approvedOn) ? approved(l) : ''}
       <label>หมายเหตุ<textarea name="note">${esc(v.note)}</textarea></label></details>`,
     d => {
       const { at, who, mnote, project: pick, projName, ...x } = d;
@@ -453,7 +443,7 @@
     if (m && $('#del')) { $('#del').textContent = 'ลบขั้นตอนนี้'; f.querySelector('details').append($('#del')); }
     f.querySelectorAll('[data-log]').forEach(b => { b.onclick = () => { // บันทึกที่พิมพ์ค้างก่อน แล้วค่อยเปิดบันทึกเก่าให้แก้
       f.requestSubmit();
-      if (!$('#dlg').open) $('#dlg').addEventListener('close', () => { const x = find('logs', b.dataset.log); if (x) logForm(x); }, { once: true });
+      if (!$('#dlg').open) { const x = find('logs', b.dataset.log); if (x) logForm(x); }
     }; });
     if (f.elements.person) { const t = () => { $('#other').hidden = f.elements.person.value !== 'other'; }; f.elements.person.oninput = t; t(); }
   }
@@ -627,7 +617,7 @@
   document.addEventListener('focusout', () => setTimeout(() => { if (late && !typing()) render(); }, 600));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && st.status === 'ready') refresh(); });
   window.addEventListener('beforeunload', e => { if (st.saving || (online && st.failed)) e.preventDefault(); });
-  $('#dlg').addEventListener('close', () => { cur = null; document.querySelectorAll('[data-act=todo-done]').forEach(c => { c.checked = false; }); });
+  $('#dlg').addEventListener('close', () => { if ($('#dlg').open) return; cur = null; document.querySelectorAll('[data-act=todo-done]').forEach(c => { c.checked = false; }); });
 
   const openers = { rem: (id, ...a) => remForm(id && find('reminders', id), a.pop()), let: (id, s, p) => letterForm(id && letter(id), s, p), proj: id => projectForm(id && project(id)), done: doneForm, soon: id => comingForm(id && find('reminders', id)), move: moveForm, per: id => personForm(find('people', id)), log: id => logForm(find('logs', id)) };
   // งานที่จดไว้ในเครื่องนี้ก่อนมีรหัสสมุด ย้ายเข้าสมุดให้ครั้งเดียว
