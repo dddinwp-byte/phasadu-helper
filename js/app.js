@@ -89,11 +89,8 @@
     soon: ['กำลังจะมา', () => live('reminders').filter(r => r.coming), r => r.date],
   };
   const tick = (act, id, label, on) => `<label class="tick"><input type="checkbox" data-act="${act}" data-id="${esc(id)}" aria-label="${esc(label)}"${on ? ' checked' : ''}></label>`;
-  const short = d => C.fmtDate(d).split(' ').slice(1, d.slice(0, 4) === today().slice(0, 4) ? 3 : 4).join(' ');
-  function todoItem(l) {
-    const m = last(l), day = !l.doOn ? 'กำหนดวัน' : tk === 'in' ? `ทำ ${short(l.doOn)}` : 'เปลี่ยนวัน';
-    return `<li>${tick('todo-done', l.id, 'ทำเสร็จ: ' + titleOf(l))}<div class="grow">${docLink(l.id)}${urgent(l)} <span class="mute">${esc([m.who, tk === 'in' ? m.at.slice(11) : `รับ ${short(m.at.slice(0, 10))}`].filter(Boolean).join('\u00a0·\u00a0'))}</span></div>${btn('todo-day', l.id, day)}</li>`;
-  }
+  // แถวงานบอกแค่เรื่องกับชื่อคนที่ส่งมา วันเวลาอยู่ในหน้างาน และกำหนดวันได้ที่ "แก้ไขข้อมูลงาน"
+  const todoItem = l => `<li>${tick('todo-done', l.id, 'ทำเสร็จ: ' + titleOf(l))}<div class="grow">${docLink(l.id)}${urgent(l)}${last(l).who ? ` <span class="mute">${esc(last(l).who)}</span>` : ''}</div></li>`;
   const comingItem = r => `<li><button type="button" class="ev grow" title="แตะเพื่อแก้ไข" data-act="soon-edit" data-id="${esc(r.id)}">${esc(r.title)} <span class="mute">${esc([r.who, r.note].filter(Boolean).join(' · '))}</span></button>${btn('soon-got', r.id, 'รับงาน')}</li>`;
   function vTodo() {
     const d0 = today(), [, list, at] = TODO[tk], G = C.byDay(list(), at);
@@ -327,14 +324,6 @@
   const gone = () => toast('รายการนี้ถูกลบจากอีกเครื่องแล้ว');
   const beHint = f => { const show = () => { $('#be').textContent = f.at.value ? 'ตรงกับ ' + C.fmtAt(f.at.value) : ''; }; f.at.addEventListener('input', show); show(); };
   const names = () => `<datalist id="names">${people().map(p => `<option value="${esc(pname(p))}">`).join('')}</datalist>`;
-  function dayForm(id) {
-    const l = letter(id); if (!l) return gone();
-    cur = ['day', id];
-    openForm('กำหนดวันทำงาน', `<p class="mute" style="margin:0">${esc(titleOf(l))}</p><label>จะทำวันที่<input name="doOn" type="date" value="${esc(l.doOn || today())}"></label>
-      <div class="row">${[['วันนี้', today()], ['พรุ่งนี้', C.addDays(today(), 1)], ['ไม่กำหนด', '']].map(([t, d]) => `<button type="button" data-day="${d}">${t}</button>`).join('')}</div>`,
-    d => { const l = letter(id); if (!l) return gone(); l.doOn = d.doOn; commit(d.doOn ? `จะทำ ${C.fmtDate(d.doOn)}` : 'ไม่กำหนดวันแล้ว'); });
-    const f = $('#form'); f.querySelectorAll('[data-day]').forEach(b => { b.onclick = () => { f.elements.doOn.value = b.dataset.day; }; });
-  }
   const numFields = v => `<div class="two"><label>เลขรับสารบรรณ<input name="regNo" value="${esc(v.regNo)}" placeholder="เช่น 1234/2569" autocomplete="off"></label><label>เลขที่หนังสือ<input name="docNo" value="${esc(v.docNo)}"></label>
       <label>ลงวันที่<input name="docDate" type="date" value="${esc(v.docDate)}"></label><label>จากหน่วยงาน<input name="from" value="${esc(v.from)}"></label></div>`;
   function doneForm(id) {
@@ -522,7 +511,7 @@
     return true;
   }
 
-  const LIST = { soon: 'reminders', day: 'letters', done: 'letters', rem: 'reminders', log: 'logs', let: 'letters', move: 'letters', per: 'people', proj: 'jobs' };
+  const LIST = { soon: 'reminders', done: 'letters', rem: 'reminders', log: 'logs', let: 'letters', move: 'letters', per: 'people', proj: 'jobs' };
   const inTrash = (k, id) => db[LIST[k]].find(x => x.id === id && x.deletedAt);
   function purge(k, id) {
     if (k === 'let') for (const n of ['logs', 'reminders']) db[n] = db[n].filter(x => x.docId !== id);
@@ -533,7 +522,7 @@
     'proj-new': () => projectForm(), 'proj-edit': id => project(id) ? projectForm(project(id)) : gone(), 'proj-add': id => letterForm(null, '', id),
     'let-new': () => letterForm(), 'let-edit': id => letterForm(letter(id)),
     'let-send': id => moveForm(id, 'out'), 'let-recv': id => moveForm(id, 'in'), 'let-close': id => moveForm(id, 'close'),
-    'todo-tab': id => { tk = id; render(); }, 'todo-done': id => doneForm(id), 'todo-day': id => dayForm(id),
+    'todo-tab': id => { tk = id; render(); }, 'todo-done': id => doneForm(id),
     'soon-new': () => comingForm(), 'soon-edit': id => comingForm(find('reminders', id)), 'soon-got': id => letterForm(null, id),
     'let-redo': id => { const l = letter(id); if (!l) return gone(); l.done = false; if (l.moves.length === 1) l.draft = true; commit('กลับไปอยู่ในหน้างานแล้ว'); }, // เพิ่งรับครั้งแรก ถอยออกจากสารบรรณด้วย
     'let-tab': id => { dt = id; render(); },
@@ -627,7 +616,7 @@
   window.addEventListener('beforeunload', e => { if (st.saving || (online && st.failed)) e.preventDefault(); });
   $('#dlg').addEventListener('close', () => { cur = null; document.querySelectorAll('[data-act=todo-done]').forEach(c => { c.checked = false; }); });
 
-  const openers = { rem: (id, ...a) => remForm(id && find('reminders', id), a.pop()), let: (id, s, p) => letterForm(id && letter(id), s, p), proj: id => projectForm(id && project(id)), day: dayForm, done: doneForm, soon: id => comingForm(id && find('reminders', id)), move: moveForm, per: id => personForm(find('people', id)), log: id => logForm(find('logs', id)) };
+  const openers = { rem: (id, ...a) => remForm(id && find('reminders', id), a.pop()), let: (id, s, p) => letterForm(id && letter(id), s, p), proj: id => projectForm(id && project(id)), done: doneForm, soon: id => comingForm(id && find('reminders', id)), move: moveForm, per: id => personForm(find('people', id)), log: id => logForm(find('logs', id)) };
   // งานที่จดไว้ในเครื่องนี้ก่อนมีรหัสสมุด ย้ายเข้าสมุดให้ครั้งเดียว
   async function moveOld() {
     const KEY = 'phasadu-helper'; let old, n = 0;
