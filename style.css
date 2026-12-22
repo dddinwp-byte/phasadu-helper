@@ -76,14 +76,9 @@ dialog::backdrop{background:#10141b99}dialog form{display:grid;gap:14px}dialog h
 .segs.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .seg{border:0;border-radius:14px;padding:8px 2px;line-height:1.35;background:none;color:var(--mute)}.seg b{display:block;font:400 1.45rem/1.25 var(--font)}
 .seg[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--shade)}
-/* ทะเบียน: หนึ่งเรื่องหนึ่งบัตร แตะได้ทั้งใบ */
-.reg{display:grid;gap:12px;margin-top:18px;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
-.reg>li,.reg>li+li{position:relative;display:grid;grid-template-columns:104px minmax(0,1fr);gap:0;padding:0;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shade);overflow:hidden;transition:background .2s}
-.reg>li>*{padding:13px 16px;align-self:center}
-.reg .no{align-self:stretch;display:grid;align-content:center;padding-inline:4px;border-right:4px double var(--rule);text-align:center;color:var(--stamp);font-size:.95rem;line-height:1.5}
-.reg a{text-decoration:none;font-size:1.06rem}.reg a::after{content:"";position:absolute;inset:0;border-radius:16px}.reg a:focus-visible{outline:0}.reg a:focus-visible::after{outline:2px solid var(--stamp);outline-offset:-3px}
-.lbl,.shut{display:block;font-size:.85rem;color:var(--mute)}.shut{font-size:.95rem}
-.overdue>a{color:var(--red)}.soon>a{color:var(--amb)}
+/* ทะเบียน: แถวบางแบบแท็บงาน แตะได้ทั้งแถว */
+.tap{margin-top:14px}.day+.tap{margin-top:0}.tap>li{position:relative;gap:12px}.tap .grow{-webkit-line-clamp:3}.tap .when{max-width:45%;padding:5px 0 4px;text-align:right;white-space:normal}.no{overflow-wrap:anywhere}
+.tap a::after{content:"";position:absolute;inset:0 -14px}.tap a:focus-visible{outline:0}.tap a:focus-visible::after{outline:2px solid var(--stamp);outline-offset:-3px;border-radius:14px}
 /* หน้างาน */
 .sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:center;margin-bottom:26px}.sheet.one{grid-template-columns:minmax(0,1fr)}
 .sheet>dl{align-content:center;justify-content:center;grid-template-columns:auto minmax(0,max-content)}
@@ -107,7 +102,6 @@ button.ev{border:0;background:none;padding:3px 10px;margin:0 -8px;min-height:44p
 @media(max-width:860px){main{padding-inline:20px}}
 @media(max-width:640px){
 main{padding:26px 16px 64px}
-.reg>li,.reg>li+li{grid-template-columns:90px minmax(0,1fr)}
 .seg{font-size:.92rem}.seg b{font-size:1.3rem}
 .sheet{grid-template-columns:minmax(0,1fr)}.sheet .stamp{order:-1}
 .sides{display:none}.tl::before{left:15px}.tl>li{grid-template-columns:32px minmax(0,1fr)}.tl .dot{grid-column:1}
@@ -121,11 +115,11 @@ main{padding:26px 16px 64px}
 .top{grid-template-columns:44px 720px 44px;padding-top:12px;position:sticky;top:0;z-index:1}
 main{max-width:none;padding:28px 28px 60px}
 .solo{max-width:808px;margin:0 auto;padding:38px 64px 56px;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 1px 2px #1b243614,0 14px 40px #1b243614}
-.solo .list:not(.reg),.solo .note{background:var(--page);box-shadow:none}.tl>.close>.ev,.tl>.nowli>.ev,.tl>.nowli{background:var(--card)}.tl .dot{box-shadow:0 0 0 4px var(--card)}.tl>.cur>.dot,.tl>.nowli>.dot{background:var(--card)}
+.solo .list,.solo .note{background:var(--page);box-shadow:none}.tl>.close>.ev,.tl>.nowli>.ev,.tl>.nowli{background:var(--card)}.tl .dot{box-shadow:0 0 0 4px var(--card)}.tl>.cur>.dot,.tl>.nowli>.dot{background:var(--card)}
 .sheet{grid-template-columns:minmax(0,1fr);gap:18px}.sheet .stamp{order:-1;transform:none}
 #toast{bottom:28px}
 }
 /* จอสัมผัสไม่มี hover สีจะได้ไม่ค้างหลังแตะ */
-@media(hover:hover){nav a:not([aria-current]):hover{background:#ffffff14}button:not(.pri,.link,.seg):hover{background:var(--soft)}button.pri:hover{opacity:.92}button.link:hover{color:var(--ink);text-decoration:underline}.reg>li:hover{background:var(--soft)}button.ev:hover{background:var(--soft)}}
+@media(hover:hover){nav a:not([aria-current]):hover{background:#ffffff14}button:not(.pri,.link,.seg):hover{background:var(--soft)}button.pri:hover{opacity:.92}button.link:hover{color:var(--ink);text-decoration:underline}button.ev:hover{background:var(--soft)}}
 @media(prefers-reduced-motion:reduce){*,::backdrop{transition:none!important;animation:none!important}}
 @media print{.top,button,.quick,.filters,.segs{display:none!important}body{background:#fff;color:#000}}

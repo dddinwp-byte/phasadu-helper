@@ -111,27 +111,30 @@
   // หน้าจอไม่บอกระยะเวลา ตัวเลขเต็มอยู่ในไฟล์ CSV
   const whereNow = l => last(l).kind === 'out' ? `อยู่ที่ ${last(l).who}` : 'อยู่กับเรา';
   const urgent = l => l.urgency && l.urgency !== 'ปกติ' ? ` <span class="tag hot">${esc(l.urgency)}</span>` : '';
-  // ปิดแล้วบอกแค่ว่าปิดงาน ยังไม่ปิดบอกแค่ที่อยู่ล่าสุด รายละเอียดอยู่ในหน้างาน
+  // แถวแบบเดียวกับแท็บงาน: ชื่องาน เลขรับถ้ามี และที่อยู่ล่าสุดถ้ายังไม่ปิด รายละเอียดอยู่ในหน้างาน
   function letterItem(l) {
-    const shut = last(l).kind === 'close', no = esc(l.regNo || '–').replace(/\//g, '/<wbr>');
-    return `<li><div class="no">${shut ? `<span class="shut">ปิดงาน</span>${l.regNo ? no : ''}` : `<span class="lbl">เลขรับ</span>${no}`}</div>
-      <div>${docLink(l.id)}${shut ? '' : `${urgent(l)}<div class="mute">${esc(whereNow(l))}</div>`}</div></li>`;
+    const shut = last(l).kind === 'close';
+    return `<li><div class="grow">${docLink(l.id)}${shut ? '' : urgent(l)}${l.regNo ? ` <span class="mute no">${esc(l.regNo)}</span>` : ''}</div>${shut ? '' : `<span class="when mute">${esc(whereNow(l))}</span>`}</li>`;
   }
   const byAge = (a, b) => last(a).at.localeCompare(last(b).at);
-  function filteredLetters() {
+  // ส่งไปแล้ว: ค้างนานสุดอยู่บน, ปิดแล้ว: เพิ่งปิดอยู่บน
+  function filteredLetters(kind) {
     const q = dq.toLowerCase();
-    return filed().filter(l => (dt === 'all' || last(l).kind === dt) && [titleOf(l), l.docNo, l.regNo, l.from, l.note, ...l.moves.flatMap(m => [m.who, m.note])].join(' ').toLowerCase().includes(q))
-      .sort(dt === 'out' ? byAge : (a, b) => byAge(b, a));
+    return filed().filter(l => last(l).kind === kind && [titleOf(l), l.docNo, l.regNo, l.from, l.note, ...l.moves.flatMap(m => [m.who, m.note])].join(' ').toLowerCase().includes(q))
+      .sort(kind === 'out' ? byAge : (a, b) => byAge(b, a));
   }
-  const docRows = () => { const L = filteredLetters(); return L.length ? `<ul class="list reg">${L.map(letterItem).join('')}</ul>` : dq ? '<p class="empty">ไม่พบงานที่ค้นหา</p>' : ''; };
+  const FILED = { out: 'ส่งไปแล้ว', close: 'ปิดแล้ว' };
+  // "ทั้งหมด" แยกเป็นสองกลุ่มมีหัวกำกับ แถวจึงไม่ต้องบอกสถานะซ้ำ
+  const docRows = () => Object.entries(FILED).filter(([k]) => dt === 'all' || dt === k).map(([k, t]) => [t, filteredLetters(k)]).filter(([, L]) => L.length)
+    .map(([t, L]) => `${dt === 'all' ? `<h3 class="day">${t}</h3>` : ''}<ul class="list slim tap">${L.map(letterItem).join('')}</ul>`).join('') || (dq ? '<p class="empty">ไม่พบงานที่ค้นหา</p>' : '');
   function vDocs() {
-    const now = new Date(), n = k => filed().filter(l => k === 'all' || last(l).kind === k).length;
+    const n = k => filed().filter(l => k === 'all' || last(l).kind === k).length;
     const has = db.letters.length + db.jobs.length + db.logs.length + db.reminders.length;
     const old = !online && has && (!db.lastBackup || Date.now() - new Date(db.lastBackup) > 7 * 864e5);
-    return `<div class="head"><div><h1>ทะเบียนสารบรรณ</h1><div class="mute">${C.fmtDate(C.ymd(now))}</div></div></div>
+    return `<h1 class="sr">ทะเบียนสารบรรณ</h1>
       ${old ? `<p class="note">${db.lastBackup ? 'ไม่ได้สำรองข้อมูลมาเกิน 7 วันแล้ว' : 'ยังไม่เคยสำรองข้อมูล'} <a href="#data">ไปสำรองข้อมูล</a></p>` : ''}
-      <div class="segs three filters" role="group" aria-label="กรองสถานะ">${[['out', 'ส่งไปแล้ว'], ['close', 'ปิดแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button type="button" class="seg" data-act="let-tab" data-id="${k}" aria-pressed="${dt === k}"><b>${n(k)}</b>${t}</button>`).join('')}</div>
-      <input class="filters" type="search" data-q="docs" value="${esc(dq)}" placeholder="ค้นหาเรื่อง เลขรับ เลขที่ หรือชื่อผู้รับ" aria-label="ค้นหางาน">
+      <div class="segs three filters" role="group" aria-label="กรองสถานะ">${[...Object.entries(FILED), ['all', 'ทั้งหมด']].map(([k, t]) => `<button type="button" class="seg" data-act="let-tab" data-id="${k}" aria-pressed="${dt === k}"><b>${n(k)}</b>${t}</button>`).join('')}</div>
+      ${filed().length ? `<input class="filters" type="search" data-q="docs" value="${esc(dq)}" placeholder="ค้นหา" aria-label="ค้นหาจากชื่องาน เลขรับ เลขที่ หรือชื่อผู้รับ">` : ''}
       <div id="rows">${docRows()}</div>`;
   }
   // ---------- โครงการ ----------
