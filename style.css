@@ -22,7 +22,7 @@ h2{font:400 1.12rem/1.4 var(--font);margin:36px 0 12px;display:flex;align-items:
 h2::before,h2::after{content:"";flex:1;border-top:1px solid var(--line)}
 .head{display:grid;justify-items:center;gap:12px;text-align:center;margin-bottom:24px}.head .row{justify-content:center}
 .back{text-align:center;font-size:.95rem;margin:0 0 8px}
-.under{text-align:center;margin:10px 0 0}.mid{justify-content:center}
+.under{text-align:center;margin:10px 0 0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button{font:inherit;min-height:44px;padding:6px 16px;border:1px solid var(--ink);border-radius:2px;background:transparent;color:var(--ink);cursor:pointer}
 button:hover{background:var(--soft)}
@@ -64,10 +64,9 @@ dialog::backdrop{background:#0009}dialog form{display:grid;gap:14px}dialog h1{te
 .reg .go{display:grid;place-content:center;padding-inline:0}.reg .go button{min-width:104px;padding-inline:8px}
 .lbl{display:none}
 @media(max-width:640px){.reg .st:empty{display:none}}
-.reg .go.full{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;border-top:1px solid var(--line);padding:12px 0}
 /* หน้าหนังสือ */
 .sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:center;margin-bottom:24px}
-.sheet dl{align-content:center;align-items:baseline}
+.sheet dl{align-content:center}
 .stamp{justify-self:center;width:min(290px,100%);border:3px double var(--stamp);color:var(--stamp);padding:10px 16px;transform:rotate(-1.2deg)}
 .stamp b{display:block;text-align:center;font:400 1.05rem/1.5 var(--font)}.stamp dt{color:inherit}.stamp dd{border-bottom:1px dotted;text-align:center}
 /* ระยะเวลาเป็นข้อมูลรอง: ตัวเล็ก สีจาง ไม่มีกรอบ */

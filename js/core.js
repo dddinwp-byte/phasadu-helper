@@ -58,12 +58,8 @@
       const end = i === moves.length - 1;
       until(m); out.push({ type: 'move', move: m, no: i + 1, last: end }); until(end ? null : moves[i + 1]);
     });
-    until();
     return out;
   }
-  // รวมขั้นตอนของหนังสือหลายเรื่องในงานเดียวกันเป็นเส้นเดียว (sort คงลำดับเดิมเมื่อเวลาเท่ากัน)
-  const mergeMoves = letters => letters.flatMap(l => l.moves.map(m => ({ ...m, doc: l.id }))).sort((a, b) =>
-    a.at.localeCompare(b.at) || (a.doc !== b.doc && a.createdAt && b.createdAt ? a.createdAt.localeCompare(b.createdAt) : 0));
   // เวลาต้องเรียงตามลำดับและไม่อยู่ในอนาคต ไม่อย่างนั้นจำนวนวันจะเพี้ยน
   function checkMoves(moves, now) {
     for (let i = 0; i < moves.length; i++) {
@@ -157,6 +153,6 @@
   }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const api = { timeline, mergeMoves, segments, totalMin, totalText, heldText, checkMoves, isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
+  const api = { timeline, segments, totalMin, totalText, heldText, checkMoves, isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(this);
