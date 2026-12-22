@@ -89,13 +89,12 @@ dialog::backdrop{background:#10141b99}dialog form{display:grid;gap:14px}dialog h
 /* เส้นเวลา: ซ้ายอยู่กับเรา ขวาอยู่กับผู้อื่น */
 .sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));text-align:center;color:var(--mute)}
 .tl{list-style:none;margin:0;padding:8px 0 0;position:relative}
-.tl::before{content:"";position:absolute;inset:0 auto 0 calc(50% - 1px);width:2px;background:var(--line)}
-.tl>li{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);column-gap:14px;position:relative;padding:8px 0}
+.tl>li:not(:last-child)::before{content:"";position:absolute;z-index:-1;top:20px;bottom:-20px;left:calc(50% - 1px);width:2px;background:var(--line)}/* เส้นต่อระหว่างวงกลม จบที่ขั้นล่าสุด */
+.tl>li{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);column-gap:14px;position:relative;z-index:0;padding:8px 0}
 .dot{grid-column:2;grid-row:1;justify-self:center;width:32px;height:32px;margin-top:2px;border-radius:50%;border:1.5px solid var(--ac);display:grid;place-content:center;font-size:.95rem;line-height:1;color:var(--on);background:var(--ac);box-shadow:0 0 0 4px var(--page);print-color-adjust:exact;-webkit-print-color-adjust:exact}
-.cur>.dot,.nowli>.dot{background:var(--page);color:var(--ac)}
+.cur>.dot{background:var(--page);color:var(--ac)}
 .ev{grid-row:1;grid-column:3}.tl>.in>.ev{grid-column:1;text-align:right}.ev strong{display:block;font-size:1.06rem;line-height:1.5}
-.tl>.close>.ev,.tl>.nowli>.ev{grid-column:1/-1;grid-row:2;text-align:center;background:var(--page);justify-self:center;padding:2px 14px}
-.nowli>div.ev{margin:0 -8px}.tl>.nowli{background:var(--page);padding-top:0}.nowli>.dot{border-style:dashed;border-color:var(--mute);width:16px;height:16px}
+.tl>.close>.ev{grid-column:1/-1;grid-row:2;text-align:center;background:var(--page);justify-self:center;padding:2px 14px}
 button.ev{border:0;background:none;padding:3px 10px;margin:0 -8px;min-height:44px;align-self:start;text-align:left}.tl button.ev{display:flex;flex-direction:column;margin-top:2px}.notes button.ev>span{display:block}.notes{margin-top:14px}.notes .ev{flex:1;margin:0;padding-inline:0}
 .slim button.ev{min-height:0;margin:0 0 4px;padding:5px 0 0}dialog .notes{margin:0}dialog .notes>li{padding:4px 0}dialog details>label,dialog details>.two{margin-top:12px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--page);padding:10px 20px;border-radius:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}#toast.on{opacity:1}
@@ -104,8 +103,8 @@ button.ev{border:0;background:none;padding:3px 10px;margin:0 -8px;min-height:44p
 main{padding:26px 16px 64px}
 .seg{font-size:.92rem}.seg b{font-size:1.3rem}
 .sheet{grid-template-columns:minmax(0,1fr)}.sheet .stamp{order:-1}
-.sides{display:none}.tl::before{left:15px}.tl>li{grid-template-columns:32px minmax(0,1fr)}.tl .dot{grid-column:1}
-.tl>li>.ev,.tl>.in>.ev,.tl>.close>.ev,.tl>.nowli>.ev{grid-column:2;grid-row:1;text-align:left;justify-self:stretch;padding:3px 8px}
+.sides{display:none}.tl>li:not(:last-child)::before{left:15px}.tl>li{grid-template-columns:32px minmax(0,1fr)}.tl .dot{grid-column:1}
+.tl>li>.ev,.tl>.in>.ev,.tl>.close>.ev{grid-column:2;grid-row:1;text-align:left;justify-self:stretch;padding:3px 8px}
 }
 #ver{text-align:center}#ver p{margin:0 0 12px}.gate #ver{margin-top:44px}
 /* หน้าใส่รหัสสมุด */
@@ -115,7 +114,7 @@ main{padding:26px 16px 64px}
 .top{grid-template-columns:44px 720px 44px;padding-top:12px;position:sticky;top:0;z-index:1}
 main{max-width:none;padding:28px 28px 60px}
 .solo{max-width:808px;margin:0 auto;padding:38px 64px 56px;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 1px 2px #1b243614,0 14px 40px #1b243614}
-.solo .list,.solo .note{background:var(--page);box-shadow:none}.tl>.close>.ev,.tl>.nowli>.ev,.tl>.nowli{background:var(--card)}.tl .dot{box-shadow:0 0 0 4px var(--card)}.tl>.cur>.dot,.tl>.nowli>.dot{background:var(--card)}
+.solo .list,.solo .note{background:var(--page);box-shadow:none}.tl>.close>.ev{background:var(--card)}.tl .dot{box-shadow:0 0 0 4px var(--card)}.tl>.cur>.dot{background:var(--card)}
 .sheet{grid-template-columns:minmax(0,1fr);gap:18px}.sheet .stamp{order:-1;transform:none}
 #toast{bottom:28px}
 }

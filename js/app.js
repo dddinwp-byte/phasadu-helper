@@ -159,7 +159,7 @@
   // วงทึบคือขั้นที่ผ่านไปแล้ว วงกลวงคือขั้นล่าสุดของงานที่ยังไม่ปิด
   // เส้นเวลาบอกแค่ลำดับ วันเวลาของแต่ละขั้นอยู่ในหน้าต่างที่แตะเปิด
   const vTimeline = l => `<h2>เส้นเวลา</h2><div class="sides" aria-hidden="true"><span>เรา</span><span>ผู้อื่น</span></div>
-      <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}${m === last(l) && m.kind !== 'close' ? ' cur' : ''}"><span class="dot" aria-hidden="true">${i + 1}</span>${entry('move-edit', m.id, l, moveText(m), '', stepLogs(l, m.id).length ? `จดไว้ ${stepLogs(l, m.id).length}` : '', m.note)}</li>`).join('')}${last(l).kind === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>`;
+      <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}${m === last(l) && m.kind !== 'close' ? ' cur' : ''}"><span class="dot" aria-hidden="true">${i + 1}</span>${entry('move-edit', m.id, l, moveText(m), '', stepLogs(l, m.id).length ? `จดไว้ ${stepLogs(l, m.id).length}` : '', m.note)}</li>`).join('')}</ol>`;
   // บันทึกและเตือนความจำของงานพับรวมกันในหัวข้อเดียว แตะเพื่อเปิด ไม่ขึ้นเส้นเวลา
   let notesFor = '';
   function vNotes(l) {
