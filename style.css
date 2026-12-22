@@ -43,7 +43,7 @@ button.link{border:0;background:none;color:var(--mute);padding:6px 8px}
 .day{font:400 .92rem/1.5 var(--font);color:var(--mute);margin:20px 0 6px;text-align:center}.list .ev{margin:0;padding-inline:0}
 .overdue{color:var(--red)}.today,.soon{color:var(--amb)}
 .tag{display:inline-block;font-size:.85rem;line-height:1.5;padding:0 9px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
-.hot{color:var(--red);font-size:.85rem;white-space:nowrap}h1 .hot{font-size:.95rem}.fix{color:light-dark(#b45309,#ffad5c);font-size:.85rem}.ev .fix{display:block;font-size:.95rem}
+.hot{color:var(--red);font-size:.85rem;white-space:nowrap}h1 .hot{font-size:.95rem}.fix{color:light-dark(#b45309,#ffad5c);font-size:.85rem}.ev .fix{display:block;font-size:.95rem}.tl>.close .pre{color:light-dark(#2f6b4a,#9ed3b0)}
 input[type=checkbox]{width:22px;height:22px;margin:3px 0 0;accent-color:var(--ac);flex:none}
 .done{text-decoration:line-through;color:var(--mute)}
 .empty{padding:30px 20px;border-radius:16px;border:1px dashed var(--line);color:var(--mute);margin:0;text-align:center;text-wrap:balance}
