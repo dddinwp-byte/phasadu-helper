@@ -48,6 +48,19 @@
     const n = minutes(a, b);
     return fmtSpan(n, dayDiff(a, b)) + (n < 1440 ? '' : ` (${workdaysBetween(a.slice(0, 10), b.slice(0, 10), hol)} วันทำการ)`);
   }
+  // รวมเส้นทางกับบันทึกงานเป็นลำดับเดียว เก่าไปใหม่ คั่นด้วยระยะเวลาที่อยู่ในแต่ละช่วง
+  function timeline(moves, logs, now) {
+    const L = logs.slice().sort((a, b) => (a.at + (a.createdAt || '')).localeCompare(b.at + (b.createdAt || ''))), out = [];
+    // นาทีเดียวกัน ใช้ลำดับที่กดบันทึกจริงตัดสิน
+    const before = (g, m) => g.at < m.at || (g.at === m.at && !!g.createdAt && !!m.createdAt && g.createdAt < m.createdAt);
+    const until = m => { while (L.length && (!m || before(L[0], m))) out.push({ type: 'log', log: L.shift() }); };
+    segments(moves, now).forEach((m, i) => {
+      const end = i === moves.length - 1;
+      until(m); out.push({ type: 'move', move: m, no: i + 1, last: end }); until(end ? null : moves[i + 1]);
+      if (m.kind !== 'close') out.push({ type: 'span', move: m, now: end });
+    });
+    return out;
+  }
   // เวลาต้องเรียงตามลำดับและไม่อยู่ในอนาคต ไม่อย่างนั้นจำนวนวันจะเพี้ยน
   function checkMoves(moves, now) {
     for (let i = 0; i < moves.length; i++) {
@@ -128,7 +141,7 @@
       list(x.people, p => id(p.id) && str(p.name) && opt(p.role)) &&
       list(x.letters, l => id(l.id) && str(l.title) && str(l.createdAt) && made(l.createdAt) && made(l.deletedAt) && link(l.jobId) && (!l.docDate || date(l.docDate)) &&
         [l.docNo, l.regNo, l.from, l.urgency, l.note].every(opt) && Array.isArray(l.moves) && l.moves.length > 0 &&
-        l.moves.every(m => m && id(m.id) && ['in', 'out', 'close'].includes(m.kind) && at(m.at) && [m.who, m.action, m.note].every(opt))) &&
+        l.moves.every(m => m && id(m.id) && ['in', 'out', 'close'].includes(m.kind) && at(m.at) && made(m.createdAt) && [m.who, m.action, m.note].every(opt))) &&
       (x.holidays == null || (Array.isArray(x.holidays) && x.holidays.every(h => h && date(h.id) && str(h.name)))) &&
       [...x.jobs, ...x.logs, ...x.reminders].every(i => i && made(i.deletedAt) && link(i.docId)) &&
       x.jobs.every(j => j && id(j.id) && str(j.createdAt) && made(j.createdAt) && str(j.name) && Array.isArray(j.checklist) && j.checklist.every(c => c && id(c.id) && str(c.text) && made(c.deletedAt))) &&
@@ -141,6 +154,6 @@
   }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const api = { segments, totalMin, totalText, heldText, checkMoves, isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
+  const api = { timeline, segments, totalMin, totalText, heldText, checkMoves, isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(this);
