@@ -568,8 +568,17 @@
   $('#dlg').addEventListener('close', () => { cur = null; document.querySelectorAll('[data-act=todo-done]').forEach(c => { c.checked = false; }); });
 
   const openers = { rem: (id, ...a) => remForm(id && find('reminders', id), a.pop()), let: (id, s) => letterForm(id && letter(id), s), day: dayForm, done: doneForm, soon: id => comingForm(id && find('reminders', id)), move: moveForm, per: id => personForm(find('people', id)), log: id => logForm(find('logs', id)) };
+  // งานที่จดไว้ในเครื่องนี้ก่อนมีรหัสสมุด ย้ายเข้าสมุดให้ครั้งเดียว
+  async function moveOld() {
+    const KEY = 'phasadu-helper'; let old, n = 0;
+    try { const raw = localStorage.getItem(KEY); if (!raw) return; old = C.checkBackup(JSON.parse(raw)); } catch (e) { return; }
+    for (const k of ['jobs', 'reminders', 'logs', 'holidays', 'letters', 'people']) for (const x of old[k]) if (!db[k].some(y => y.id === x.id)) { db[k].push(x); n++; }
+    if (n && !await store.save(db)) return;
+    localStorage.removeItem(KEY);
+    if (n) { refresh(); toast(`ย้ายข้อมูลเดิมในเครื่องนี้ ${n} รายการเข้าสมุดแล้ว`); }
+  }
   const hooks = {
-    onData: d => { db = d; refresh(); if (reopen) { const f = reopen; reopen = null; restoreForm(f); } },
+    onData: d => { db = d; refresh(); if (code) setTimeout(moveOld); if (reopen) { const f = reopen; reopen = null; restoreForm(f); } },
     onState: s => { const was = st.status; st = s; status(); if (was !== s.status && s.status !== 'ready' && s.status !== 'lost') render(); },
   };
   // หน้าเว็บถูกอัปเดตระหว่างกรอกอยู่: คืนข้อความและแบบฟอร์มที่เปิดค้างไว้
