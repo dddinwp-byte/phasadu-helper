@@ -145,7 +145,7 @@
     const logs = live('logs').filter(x => x.docId === id);
     const stamp = `<div class="stamp"><b>${l.moves[0].who ? 'รับหนังสือ' : 'ตั้งเรื่อง'}</b><dl><dt>เลขรับ</dt><dd>${esc(l.regNo) || '&nbsp;'}</dd><dt>วันที่</dt><dd>${C.fmtDate(got.slice(0, 10))}</dd><dt>เวลา</dt><dd>${esc(got.slice(11))} น.</dd></dl></div>`;
     return `<p class="back"><a href="#docs">ทะเบียนหนังสือ</a></p><div class="head"><h1>${esc(l.title)}${urgent(l)}</h1>${btn('let-edit', id, 'แก้ไขข้อมูลหนังสือ', 'link')}</div>
-      <div class="sheet"><dl>${info.map(([a, b]) => `<dt>${a}</dt><dd class="pre">${esc(b)}</dd>`).join('')}${job(l.jobId) ? `<dt>งาน</dt><dd>${jobLink(l.jobId)}</dd>` : ''}${info.length || job(l.jobId) ? '' : '<dt>ยังไม่ได้กรอกรายละเอียด</dt>'}</dl>${stamp}</div>
+      <div class="sheet"><dl>${info.map(([a, b]) => `<dt>${a}</dt><dd class="pre">${esc(b)}</dd>`).join('')}<dt>งาน</dt><dd>${job(l.jobId) ? `${jobLink(l.jobId)} ${btn('let-link', id, 'เปลี่ยน')}` : btn('let-link', id, 'ผูกกับงาน', '')}</dd></dl>${stamp}</div>
       <div class="now"><div class="row">${k === 'in' ? btn('let-send', id, 'เสนอ / ส่ง', 'pri') + btn('let-close', id, 'ปิดเรื่อง', '') : k === 'out' ? btn('let-recv', id, 'รับกลับ', 'pri') + btn('let-send', id, 'ส่งต่อไปที่อื่น', '') + btn('let-close', id, 'ปิดเรื่อง', '') : btn('let-recv', id, 'เปิดเรื่องอีกครั้ง', '')}</div></div>
       ${vTimeline(l, logs)}
       <h2>จดงานของเรื่องนี้</h2>${quick('', id)}
@@ -177,6 +177,7 @@
   const vJobs = () => `<div class="head"><h1>งานพัสดุ</h1>${btn('job-new', '', 'เพิ่มงาน', 'pri')}</div>
     <input class="filters" type="search" data-q="jobs" value="${esc(jq)}" placeholder="ค้นหาชื่องาน เลขที่หนังสือ หรือผู้ขาย" aria-label="ค้นหางาน"><br><div id="rows">${jobRows()}</div>`;
 
+  const freeLetters = () => live('letters').filter(l => !job(l.jobId)).sort((a, b) => byAge(b, a)); // ยังไม่ผูกกับงานไหน
   function vJob(id) {
     const j = job(id);
     if (!j) return '<h1>ไม่พบงานนี้</h1><p><a href="#jobs">กลับไปหน้างาน</a></p>';
@@ -188,7 +189,8 @@
       <dl>${info.map(([k, v]) => `<dt>${k}</dt><dd class="pre">${esc(v)}</dd>`).join('')}</dl>
       <h2>เตือนความจำ</h2>
       ${rem.length ? `<ul class="list">${rem.map(r => remItem(r)).join('')}</ul>` : '<p class="empty">ยังไม่มีวันครบกำหนดของงานนี้</p>'}<p class="under">${btn('rem-new', id, 'เพิ่มเตือนความจำ', '')}</p>
-      ${letters.length ? `<h2>หนังสือของงานนี้</h2>${REGHEAD}<ul class="list reg">${letters.map(letterItem).join('')}</ul>` : ''}
+      <h2>หนังสือของงานนี้</h2>${letters.length ? `${REGHEAD}<ul class="list reg">${letters.map(letterItem).join('')}</ul>` : '<p class="empty">ยังไม่มีหนังสือที่ผูกกับงานนี้</p>'}
+      <div class="row under mid">${btn('job-let', id, 'ลงรับหนังสือของงานนี้', '')}${freeLetters().length ? btn('job-pick', id, 'เลือกหนังสือที่มีอยู่', '') : ''}</div>
       <h2>รายการเอกสาร</h2>
       ${docs(j).length ? `<ul class="list">${docs(j).map(c => `<li><input type="checkbox" data-act="chk" data-id="${esc(c.id)}" data-job="${esc(id)}" aria-label="${esc(c.text)}"${c.doneAt ? ' checked' : ''}><div class="grow"><span class="${c.doneAt ? 'done' : ''}">${esc(c.text)}</span>${c.doneAt ? `<div class="mute">${C.fmtAt(c.doneAt)}</div>` : ''}</div><button type="button" class="link" data-act="chk-del" data-id="${esc(c.id)}" data-job="${esc(id)}" aria-label="ลบ ${esc(c.text)}">ลบ</button></li>`).join('')}</ul>` : `<p class="empty">ยังไม่มีรายการ ${btn('chk-start', id, 'ใส่รายการตั้งต้น', '')}</p>`}
       <form class="row filters" data-form="chk" data-job="${esc(id)}" style="margin-top:8px"><input name="text" required placeholder="เพิ่มเอกสารที่ต้องมี" aria-label="เพิ่มเอกสาร" style="flex:1;width:auto"><button>เพิ่ม</button></form>
@@ -312,9 +314,42 @@
   }
   const beHint = f => { const show = () => { $('#be').textContent = f.at.value ? 'ตรงกับ ' + C.fmtAt(f.at.value) : ''; }; f.at.addEventListener('input', show); show(); };
   const names = () => `<datalist id="names">${people().map(p => `<option value="${esc(pname(p))}">`).join('')}</datalist>`;
-  function letterForm(l) {
-    const id = l && l.id; cur = ['let', id];
-    const v = l || {};
+  // ผูกหนังสือกับงาน: เก็บที่ letter.jobId ที่เดียว หนังสือหนึ่งเรื่องอยู่ได้งานเดียว
+  function linkForm(id) {
+    const l = letter(id); if (!l) return gone();
+    cur = ['link', id]; const now = job(l.jobId), L = jobOpts(l.jobId);
+    openForm('ผูกกับงาน', `<p class="mute" style="margin:0">${esc(l.title)}</p>
+      <label>งาน<select name="jobId">${now ? L : L.replace('ไม่ผูกกับงาน', 'เลือกงาน…')}<option value="new">สร้างงานใหม่…</option></select></label>
+      <div id="newjob"><label>ชื่องานใหม่<input name="name" value="${esc(l.title)}"></label></div>`,
+    d => {
+      const l = letter(id); if (!l) return gone();
+      if (d.jobId === 'new') {
+        if (!d.name) return 'กรุณาใส่ชื่องาน';
+        const n = { id: uid(), createdAt: new Date().toISOString(), statusAt: nowAt(), checklist: [], name: d.name, status: STATUS[0], docNo: l.docNo || '' };
+        db.jobs.push(n); addLog(n.id, 'เพิ่มงานนี้'); l.jobId = n.id; return void commit('สร้างงานและผูกแล้ว');
+      }
+      if (d.jobId && !job(d.jobId)) return 'งานนี้ถูกลบไปแล้ว กรุณาเลือกงานอื่น';
+      if (!d.jobId && !now) return 'กรุณาเลือกงาน';
+      l.jobId = d.jobId || null; commit(d.jobId ? 'ผูกกับงานแล้ว' : 'เลิกผูกกับงานแล้ว');
+    });
+    const s = $('#form').elements.jobId, t = () => { $('#newjob').hidden = s.value !== 'new'; };
+    if (!live('jobs').length) s.value = 'new';
+    s.oninput = t; t();
+  }
+  function pickForm(id) {
+    const j = job(id); if (!j) return gone();
+    cur = ['pick', id];
+    openForm('เลือกหนังสือที่มีอยู่', `<p class="mute" style="margin:0">งาน: ${esc(j.name)}</p>
+      <label>หนังสือที่ยังไม่ผูกกับงาน<select name="letter">${opts([['', 'เลือกหนังสือ…'], ...freeLetters().map(l => [l.id, l.regNo ? `${l.title} (เลขรับ ${l.regNo})` : l.title])])}</select></label>`,
+    d => {
+      if (!d.letter) return 'กรุณาเลือกหนังสือ';
+      const l = letter(d.letter); if (!l || !job(id)) return gone();
+      l.jobId = id; commit('ผูกหนังสือแล้ว');
+    });
+  }
+  function letterForm(l, jobId) {
+    const id = l && l.id; cur = ['let', id, jobId];
+    const v = l || { jobId };
     openForm(l ? 'แก้ไขหนังสือ' : 'ลงรับหนังสือ', `<label>เรื่อง<input name="title" required value="${esc(v.title)}" placeholder="เช่น ขออนุมัติจัดซื้อวัสดุสำนักงาน"></label>
       ${l ? '' : `<div class="two"><label>วันเวลาที่ได้รับ<input name="at" type="datetime-local" required value="${nowAt()}"></label><label>รับจากใคร / ใครแทงมา<input name="who" list="names" placeholder="ว่างไว้ถ้าตั้งเรื่องเอง"></label></div>${names()}<div id="be" class="mute"></div>
       <label>คำสั่งการ / เกษียนที่แทงมา<textarea name="mnote"></textarea></label>`}
@@ -428,7 +463,7 @@
     return true;
   }
 
-  const LIST = { job: 'jobs', rem: 'reminders', log: 'logs', let: 'letters', move: 'letters', per: 'people' };
+  const LIST = { job: 'jobs', rem: 'reminders', log: 'logs', let: 'letters', move: 'letters', per: 'people', link: 'letters', pick: 'jobs' };
   const inTrash = (k, id, jid) => (k === 'chk' ? job(jid)?.checklist || [] : db[LIST[k]]).find(x => x.id === id && x.deletedAt);
   function purge(k, id, jid) {
     if (k === 'chk') { const j = job(jid); j.checklist = j.checklist.filter(c => c.id !== id); return; }
@@ -439,6 +474,7 @@
   const acts = {
     'let-new': () => letterForm(), 'let-edit': id => letterForm(letter(id)),
     'let-send': id => moveForm(id, 'out'), 'let-recv': id => moveForm(id, 'in'), 'let-close': id => moveForm(id, 'close'),
+    'let-link': id => linkForm(id), 'job-pick': id => pickForm(id), 'job-let': id => letterForm(null, id),
     'let-tab': id => { dt = id; render(); },
     'move-edit': (id, el) => moveForm(el.dataset.job, '', id),
     'let-csv': () => { const now = nowAt(); download(`ทะเบียนหนังสือ-${C.ymd(new Date())}.csv`, C.makeCSV([['เลขรับสารบรรณ', 'เลขที่หนังสือ', 'ลงวันที่', 'เรื่อง', 'จาก', 'ความเร่งด่วน', 'รับครั้งแรก', 'ส่งล่าสุดถึง', 'ส่งล่าสุดเมื่อ', 'สถานะ', 'รวมอยู่กับเรา', 'งาน'], ...filteredLetters().map(l => {
@@ -523,7 +559,7 @@
   window.addEventListener('beforeunload', e => { if (st.saving || (online && st.failed)) e.preventDefault(); });
   $('#dlg').addEventListener('close', () => { cur = null; });
 
-  const openers = { job: id => jobForm(id && job(id)), rem: (id, j, d) => remForm(id && find('reminders', id), j, d), let: id => letterForm(id && letter(id)), move: moveForm, per: id => personForm(find('people', id)), log: id => logForm(find('logs', id)) };
+  const openers = { job: id => jobForm(id && job(id)), rem: (id, j, d) => remForm(id && find('reminders', id), j, d), let: (id, j) => letterForm(id && letter(id), j), link: linkForm, pick: pickForm, move: moveForm, per: id => personForm(find('people', id)), log: id => logForm(find('logs', id)) };
   const hooks = {
     onData: d => { db = d; refresh(); if (reopen) { const f = reopen; reopen = null; restoreForm(f); } },
     onState: s => { const was = st.status; st = s; status(); if (was !== s.status && s.status !== 'ready' && s.status !== 'lost') render(); },
@@ -533,7 +569,7 @@
   function restoreForm({ cur: [k, id, ...rest], values }) {
     if (id && !find(LIST[k], id)) return;
     openers[k](id, ...rest);
-    for (const [n, v] of Object.entries(values)) if ($('#form').elements[n]) $('#form').elements[n].value = v;
+    for (const [n, v] of Object.entries(values)) { const e = $('#form').elements[n]; if (e) { e.value = v; e.oninput?.(); } }
   }
   const store = online ? Store.cloud(window.claude, hooks) : Store.local(hooks);
   function boot(d) {
