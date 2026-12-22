@@ -91,7 +91,7 @@
     const d0 = today(), [, none, list, at] = TODO[tk], G = C.byDay(list(), at);
     const near = d => ({ [d0]: 'วันนี้', [C.addDays(d0, -1)]: 'เมื่อวาน', [C.addDays(d0, 1)]: 'พรุ่งนี้' }[d]), late = d => tk !== 'in' && d < d0;
     const due = live('reminders').filter(r => !r.coming && !r.doneAt && C.bucket(r, new Date()) !== 'later').sort(C.byDue);
-    return `<div class="head"><div><h1>งานที่ต้องทำ</h1><div class="mute">${C.fmtLong(d0)}</div></div>${btn('let-new', '', 'รับงาน', 'pri')}</div>
+    return `<div class="head"><div><h1>งานที่ต้องทำ</h1><div class="mute">${C.fmtLong(d0)}</div></div>${btn('let-new', '', 'รับงาน/เพิ่มงาน', 'pri')}</div>
       <div class="segs filters" role="group" aria-label="เลือกดูงาน">${Object.entries(TODO).map(([k, x]) => `<button type="button" class="seg" data-act="todo-tab" data-id="${k}" aria-pressed="${tk === k}"><b>${x[2]().length}</b>${x[0]}</button>`).join('')}</div>
       ${G.map(([d, L]) => `<h3 class="day${late(d) ? ' overdue' : ''}">${C.fmtLong(d)}${late(d) ? ' · เลยกำหนด' : near(d) ? ` · ${near(d)}` : ''}</h3><ul class="list slim">${L.map(tk === 'soon' ? comingItem : todoItem).join('')}</ul>`).join('') || `<p class="empty">${none}</p>`}
       ${tk === 'soon' ? `<p class="under">${btn('soon-new', '', 'เพิ่มงานที่กำลังจะมา', '')}</p>` : ''}
@@ -354,7 +354,7 @@
   function letterForm(l, soonId) { // soonId: รับงานที่จดไว้ว่ากำลังจะมา
     const id = l && l.id, soon = !l && soonId && find('reminders', soonId); cur = ['let', id, soonId];
     const v = l || (soon ? { title: soon.title, note: soon.note } : {});
-    openForm(l ? 'แก้ไขงาน' : 'รับงาน', `<label>เรื่อง<input name="title" required value="${esc(v.title)}" placeholder="เช่น ขออนุมัติจัดซื้อวัสดุสำนักงาน"></label>
+    openForm(l ? 'แก้ไขงาน' : soonId ? 'รับงาน' : 'รับงาน/เพิ่มงาน', `<label>เรื่อง<input name="title" required value="${esc(v.title)}" placeholder="เช่น ขออนุมัติจัดซื้อวัสดุสำนักงาน"></label>
       ${l ? '' : `<div class="two"><label>วันเวลาที่ได้รับ<input name="at" type="datetime-local" required value="${nowAt()}"></label><label>รับจากใคร / ใครแทงมา<input name="who" list="names" value="${esc(soon?.who)}" placeholder="ว่างไว้ถ้าตั้งเรื่องเอง"></label></div>${names()}<div id="be" class="mute"></div>
       <label>คำสั่งการ / เกษียนที่แทงมา<textarea name="mnote"></textarea></label>`}
       <div class="two"><label>จะทำวันที่ (ไม่ใส่ก็ได้)<input name="doOn" type="date" value="${esc(v.doOn)}"></label><label>ความเร่งด่วน<select name="urgency">${opts(URGENCY, v.urgency)}</select></label></div>
