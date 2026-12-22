@@ -424,8 +424,8 @@
     const L = m ? stepLogs(l, mid) : [], shut = kind === 'close' && !m, shutAt = kind === 'close' && m === prev; // shutAt: แตะขั้นปิดงานล่าสุดเพื่อดูหรือแก้
     // แตะขั้นไหนก็จดงานของขั้นนั้นได้ ส่วนการแก้ไขขั้นตอนพับไว้
     openForm(title, `<p class="mute" style="margin:0">${esc(titleOf(l))}${m ? ' · ' + C.fmtAt(m.at) : ''}</p>
-      ${L.length ? `<ul class="list notes">${L.map(x => `<li><button type="button" class="ev" title="แตะเพื่อแก้ไข" data-log="${esc(x.id)}"><span class="mute">${C.fmtAt(x.at)}</span><span class="pre">${esc(x.text)}</span></button></li>`).join('')}</ul>` : ''}
-      ${shut ? approved(l, l.approvedOn || today(), '') : shutAt ? approved(l) : ''}${m || shut ? `<label>บันทึกงาน${shut ? 'ก่อนปิด (ไม่ใส่ก็ได้)' : ''}<textarea name="work"></textarea></label>` : ''}${m || shut ? `<details><summary>${shut ? 'วันเวลาที่ปิดงาน' : 'แก้ไขขั้นตอนนี้'}</summary>` : ''}
+      ${L.length && !shutAt ? `<ul class="list notes">${L.map(x => `<li><button type="button" class="ev" title="แตะเพื่อแก้ไข" data-log="${esc(x.id)}"><span class="mute">${C.fmtAt(x.at)}</span><span class="pre">${esc(x.text)}</span></button></li>`).join('')}</ul>` : ''}
+      ${shut ? approved(l, l.approvedOn || today(), '') : shutAt ? approved(l) : ''}${shutAt && L.length ? L.map(x => `<label>บันทึกงาน<textarea name="log:${esc(x.id)}">${esc(x.text)}</textarea></label>`).reverse().join('') : m || shut ? `<label>บันทึกงาน${shut ? 'ก่อนปิด (ไม่ใส่ก็ได้)' : ''}<textarea name="work"></textarea></label>` : ''}${m || shut ? `<details><summary>${shut ? 'วันเวลาที่ปิดงาน' : 'แก้ไขขั้นตอนนี้'}</summary>` : ''}
       ${out && !m ? `<label>ส่งถึง<select name="person">${opts([...P.map(p => [p.id, pname(p)]), ['other', 'พิมพ์ชื่ออื่น…']], P[0]?.id || 'other')}</select></label>
         <div id="other"><label>ชื่อผู้รับ<input name="who"></label><label class="check"><input type="checkbox" name="keep" checked> เก็บชื่อนี้ไว้ในรายชื่อ</label></div>`
         : kind === 'close' ? '' : `<label>${out ? 'ส่งถึง' : 'รับจากใคร'}<input name="who" list="names" value="${esc(v.who)}"${out ? ' required' : ''}></label>${names()}`}
@@ -438,7 +438,9 @@
       const x = { at: d.at.slice(0, 16), note: d.note || '', who: d.who || '' }, nid = mid || uid(); if (out) x.action = d.action; if ('fix' in d) x.fix = d.fix;
       const old = m && l.moves.find(y => y.id === mid); if (m && !old) return gone();
       const same = m && Object.keys(x).every(k => (old[k] || '') === x[k]), dated = 'approvedOn' in d && d.approvedOn !== (l.approvedOn || '');
-      if (same && !dated && !d.work) return;
+      // บันทึกของขั้นปิดงานอยู่ในช่องให้แก้ได้เลย คู่กับวันที่อนุมัติ ลบข้อความจนว่าง = ย้ายไปถังขยะ
+      const notes = Object.keys(d).filter(k => k.startsWith('log:')).map(k => [find('logs', k.slice(4)), d[k].replace(/\r\n/g, '\n')]).filter(([x, t]) => x && !x.deletedAt && x.text !== t);
+      if (same && !dated && !d.work && !notes.length) return;
       const p = out && !m && db.people.find(p => p.id === d.person);
       if (p) x.who = pname(p); else if (out && !x.who) return 'กรุณาใส่ชื่อผู้รับ';
       const moves = m ? l.moves.map(y => y.id === mid ? { ...y, ...x } : y) : [...l.moves, { id: nid, kind, createdAt: new Date().toISOString(), ...x }];
@@ -446,6 +448,7 @@
       l.moves = moves; if (dated) l.approvedOn = d.approvedOn; if (!m) { l.doOn = d.doOn || ''; if (kind !== 'in') { l.draft = false; dt = kind; } } // ออกจากมือเราแล้วจึงลงสารบรรณ วันทำเดิมไม่ใช้ต่อ
       if (out && !m && !p && d.keep && !db.people.some(q => pname(q) === x.who)) addPerson(x.who, '');
       if (d.work) addLog({ docId: id, moveId: nid }, d.work, 'ทั่วไป');
+      for (const [x, t] of notes) t ? Object.assign(x, { text: t, editedAt: new Date().toISOString() }) : trash(x);
       commit(m ? (d.work ? 'บันทึกแล้ว ' + C.fmtAt(nowAt()) : 'แก้ไขแล้ว') : out ? `บันทึกว่าส่งถึง ${x.who} แล้ว` : kind === 'close' ? 'ปิดงานแล้ว' : 'รับกลับแล้ว อยู่ในแท็บงาน');
     }, m && l.moves.length > 1 && last(l).id === mid && (async () => { // ลบได้เฉพาะขั้นล่าสุด เส้นทางจะได้ไม่ขาดตอน
       if (!await ask('ลบขั้นตอนล่าสุดนี้? งานจะกลับไปอยู่ขั้นก่อนหน้า และกู้คืนขั้นนี้ไม่ได้')) return false;
