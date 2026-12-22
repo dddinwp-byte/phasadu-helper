@@ -127,10 +127,10 @@
   function vTimeline(l, logs) {
     const now = nowAt(), k = last(l).kind;
     const one = x => {
-      const [cls, dot, title, at, note, acts] = x.type === 'log'
-        ? ['log', '', '', x.log.at, x.log.text, btn('log-edit', x.log.id, 'แก้ไข')]
-        : [x.move.kind, x.no, moveText(x.move), x.move.at, x.move.note, `<button type="button" class="link" data-act="move-edit" data-id="${esc(x.move.id)}" data-job="${esc(l.id)}">แก้ไข</button>${x.last && x.no > 1 ? `<button type="button" class="link danger" data-act="move-undo" data-id="${esc(x.move.id)}" data-job="${esc(l.id)}">ยกเลิก</button>` : ''}`];
-      return `<li class="${cls}"><span class="dot" aria-hidden="true">${dot}</span><div class="ev">${title ? `<strong>${esc(title)}</strong>` : ''}<div class="mute"><time>${C.fmtAt(at)}</time>${x.type === 'log' && x.log.type !== 'ทั่วไป' ? ' · ' + esc(x.log.type) : ''}</div>${note ? `<div class="pre">${esc(note)}</div>` : ''}<div class="row">${acts}</div></div></li>`;
+      const [cls, dot, title, at, note, act, id] = x.type === 'log'
+        ? ['log', '', '', x.log.at, x.log.text, 'log-edit', x.log.id]
+        : [x.move.kind, x.no, moveText(x.move), x.move.at, x.move.note, 'move-edit', x.move.id];
+      return `<li class="${cls}"><span class="dot" aria-hidden="true">${dot}</span><button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="${act}" data-id="${esc(id)}" data-job="${esc(l.id)}">${title ? `<strong>${esc(title)}</strong>` : ''}<span class="mute"><time>${C.fmtAt(at)}</time>${x.type === 'log' && x.log.type !== 'ทั่วไป' ? ' · ' + esc(x.log.type) : ''}</span>${note ? `<span class="pre">${esc(note)}</span>` : ''}</button></li>`;
     };
     return `<h2>เส้นเวลา</h2><div class="sides" aria-hidden="true"><span>เรา</span><span>ผู้อื่น</span></div>
       <ol class="tl">${C.timeline(l.moves, logs, now).map(one).join('')}${k === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>`;
@@ -355,7 +355,11 @@
       l.moves = moves;
       if (out && !m && !p && d.keep && !db.people.some(q => pname(q) === x.who)) addPerson(x.who, '');
       commit(m ? 'แก้ไขแล้ว' : out ? `บันทึกว่าส่งถึง ${x.who} แล้ว` : kind === 'close' ? 'ปิดเรื่องแล้ว' : 'รับหนังสือแล้ว');
-    });
+    }, m && l.moves.length > 1 && last(l).id === mid && (async () => { // ลบได้เฉพาะขั้นล่าสุด เส้นทางจะได้ไม่ขาดตอน
+      if (!await ask('ลบขั้นตอนล่าสุดนี้? หนังสือจะกลับไปอยู่ขั้นก่อนหน้า และกู้คืนขั้นนี้ไม่ได้')) return false;
+      const l = letter(id); if (!l || l.moves.length < 2 || last(l).id !== mid) { gone(); return true; }
+      l.moves = l.moves.slice(0, -1); commit('ลบขั้นตอนแล้ว'); return true;
+    }));
     const f = $('#form'); beHint(f);
     if (f.elements.person) { const t = () => { $('#other').hidden = f.elements.person.value !== 'other'; }; f.elements.person.oninput = t; t(); }
   }
@@ -435,11 +439,6 @@
     'let-send': id => moveForm(id, 'out'), 'let-recv': id => moveForm(id, 'in'), 'let-close': id => moveForm(id, 'close'),
     'let-tab': id => { dt = id; render(); },
     'move-edit': (id, el) => moveForm(el.dataset.job, '', id),
-    'move-undo': async (id, el) => {
-      if (!await ask('ยกเลิกขั้นตอนล่าสุดนี้? หนังสือจะกลับไปอยู่ขั้นก่อนหน้า และกู้คืนขั้นนี้ไม่ได้')) return;
-      const l = letter(el.dataset.job); if (!l || l.moves.length < 2 || last(l).id !== id) return gone();
-      l.moves = l.moves.slice(0, -1); commit('ยกเลิกแล้ว');
-    },
     'let-csv': () => { const now = nowAt(); download(`ทะเบียนหนังสือ-${C.ymd(new Date())}.csv`, C.makeCSV([['เลขรับสารบรรณ', 'เลขที่หนังสือ', 'ลงวันที่', 'เรื่อง', 'จาก', 'ความเร่งด่วน', 'รับครั้งแรก', 'ส่งล่าสุดถึง', 'ส่งล่าสุดเมื่อ', 'สถานะ', 'รวมอยู่กับเรา', 'งาน'], ...filteredLetters().map(l => {
       const o = l.moves.filter(m => m.kind === 'out').pop();
       return [l.regNo, l.docNo, l.docDate && C.fmtDate(l.docDate), l.title, l.from, l.urgency, C.fmtAt(l.moves[0].at), o?.who, o && C.fmtAt(o.at), place(l), C.totalText(l.moves, 'in', now), job(l.jobId)?.name];
