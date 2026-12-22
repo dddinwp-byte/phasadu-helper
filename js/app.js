@@ -125,17 +125,15 @@
   }
   const moveText = m => m.kind === 'in' ? (m.who ? `รับจาก ${m.who}` : 'ตั้งเรื่องเอง') : m.kind === 'out' ? `ส่งถึง ${m.who}${m.action ? ' ' + m.action : ''}` : 'ปิดเรื่อง';
   function vTimeline(l, logs) {
-    const now = nowAt(), hol = holidays(), k = last(l).kind;
+    const now = nowAt(), k = last(l).kind;
     const one = x => {
-      if (x.type === 'span') return `<li class="span ${x.move.kind === 'in' ? 'us' : 'them'}"><span>นาน ${C.heldText(x.move.at, x.move.end, hol)}</span></li>`;
       const [cls, dot, title, at, note, acts] = x.type === 'log'
         ? ['log', '', '', x.log.at, x.log.text, btn('log-edit', x.log.id, 'แก้ไข')]
         : [x.move.kind, x.no, moveText(x.move), x.move.at, x.move.note, `<button type="button" class="link" data-act="move-edit" data-id="${esc(x.move.id)}" data-job="${esc(l.id)}">แก้ไข</button>${x.last && x.no > 1 ? `<button type="button" class="link danger" data-act="move-undo" data-id="${esc(x.move.id)}" data-job="${esc(l.id)}">ยกเลิก</button>` : ''}`];
       return `<li class="${cls}"><span class="dot" aria-hidden="true">${dot}</span><div class="ev">${title ? `<strong>${esc(title)}</strong>` : ''}<div class="mute"><time>${C.fmtAt(at)}</time>${x.type === 'log' && x.log.type !== 'ทั่วไป' ? ' · ' + esc(x.log.type) : ''}</div>${note ? `<div class="pre">${esc(note)}</div>` : ''}<div class="row">${acts}</div></div></li>`;
     };
     return `<h2>เส้นเวลา</h2><div class="sides" aria-hidden="true"><span>เรา</span><span>ผู้อื่น</span></div>
-      <ol class="tl">${C.timeline(l.moves, logs, now).map(one).join('')}${k === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>
-      <p class="sum">รวมอยู่กับเรา ${C.totalText(l.moves, 'in', now)} · อยู่กับผู้อื่น ${C.totalText(l.moves, 'out', now)}</p>`;
+      <ol class="tl">${C.timeline(l.moves, logs, now).map(one).join('')}${k === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>`;
   }
   function vDoc(id) {
     const l = letter(id);

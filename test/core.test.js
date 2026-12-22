@@ -89,9 +89,9 @@ test('ไฟล์สำรอง: หนังสือที่เส้นท
 test('เส้นเวลา: เรียงเก่าไปใหม่ และบันทึกอยู่ในช่วงที่ถูกต้อง', () => {
   const mv = [{ id: 'a', kind: 'in', at: '2026-12-10T09:00' }, { id: 'b', kind: 'out', at: '2026-12-12T09:00' }, { id: 'c', kind: 'close', at: '2026-12-14T09:00' }];
   const logs = [{ id: '3', at: '2026-12-15T09:00' }, { id: '1', at: '2026-12-09T09:00' }, { id: '2', at: '2026-12-11T09:00' }];
-  const flat = (m, l) => C.timeline(m, l, '2026-12-20T09:00').map(x => x.type === 'log' ? x.log.id : x.type === 'move' ? x.move.id : '~').join('');
-  assert.equal(flat(mv, logs), '1a2~b~c3');
-  assert.equal(flat(mv.slice(0, 2), logs), '1a2~b3~');
+  const flat = (m, l) => C.timeline(m, l, '2026-12-20T09:00').map(x => x.type === 'log' ? x.log.id : x.move.id).join('');
+  assert.equal(flat(mv, logs), '1a2bc3');
+  assert.equal(flat(mv.slice(0, 2), logs), '1a2b3');
   const same = [mv[0], { ...mv[1], createdAt: '2026-12-12T02:00:30.000Z' }], g = s => ({ id: 'g', at: mv[1].at, createdAt: `2026-12-12T02:00:${s}.000Z` });
-  assert.equal(flat(same, [g('10')]), 'ag~b~'); assert.equal(flat(same, [g('50')]), 'a~bg~');
+  assert.equal(flat(same, [g('10')]), 'agb'); assert.equal(flat(same, [g('50')]), 'abg');
 });

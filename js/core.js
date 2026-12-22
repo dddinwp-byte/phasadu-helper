@@ -48,7 +48,7 @@
     const n = minutes(a, b);
     return fmtSpan(n, dayDiff(a, b)) + (n < 1440 ? '' : ` (${workdaysBetween(a.slice(0, 10), b.slice(0, 10), hol)} วันทำการ)`);
   }
-  // รวมเส้นทางกับบันทึกงานเป็นลำดับเดียว เก่าไปใหม่ คั่นด้วยระยะเวลาที่อยู่ในแต่ละช่วง
+  // รวมเส้นทางกับบันทึกงานเป็นลำดับเดียว เก่าไปใหม่
   function timeline(moves, logs, now) {
     const L = logs.slice().sort((a, b) => (a.at + (a.createdAt || '')).localeCompare(b.at + (b.createdAt || ''))), out = [];
     // นาทีเดียวกัน ใช้ลำดับที่กดบันทึกจริงตัดสิน
@@ -57,7 +57,6 @@
     segments(moves, now).forEach((m, i) => {
       const end = i === moves.length - 1;
       until(m); out.push({ type: 'move', move: m, no: i + 1, last: end }); until(end ? null : moves[i + 1]);
-      if (m.kind !== 'close') out.push({ type: 'span', move: m, now: end });
     });
     return out;
   }
