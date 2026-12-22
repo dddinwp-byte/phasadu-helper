@@ -63,7 +63,7 @@
       ${r.doneAt ? '' : `<span class="when ${b}">${C.countdown(r, now)}</span>`}<div class="row acts">${btn('rem-edit', r.id, 'แก้ไข')}</div></li>`;
   }
   function logItem(l, show) {
-    return `<li><div class="grow"><div class="mute"><time>${C.fmtAt(l.at)}</time> <span class="tag">${esc(l.type)}</span>${show && owner(l, show) ? ' ' + owner(l, show) : ''}${l.editedAt ? ' · แก้ไขแล้ว' : ''}</div>
+    return `<li><div class="grow"><div class="mute"><time>${C.fmtAt(l.at)}</time> ${show === 'doc' && l.type === 'ทั่วไป' ? '' : `<span class="tag">${esc(l.type)}</span>`}${show && owner(l, show) ? ' ' + owner(l, show) : ''}${l.editedAt ? ' · แก้ไขแล้ว' : ''}</div>
       <div class="pre">${esc(l.text)}</div></div><div class="row acts">${btn('log-edit', l.id, 'แก้ไข')}</div></li>`;
   }
   const sortLogs = a => a.slice().sort((x, y) => (y.at + y.createdAt).localeCompare(x.at + x.createdAt));
@@ -180,21 +180,22 @@
   const vJobs = () => `<div class="head"><h1>งานพัสดุ</h1>${btn('job-new', '', 'เพิ่มงาน', 'pri')}</div>
     <input class="filters" type="search" data-q="jobs" value="${esc(jq)}" placeholder="ค้นหาชื่องาน เลขที่หนังสือ หรือผู้ขาย" aria-label="ค้นหางาน"><br><div id="rows">${jobRows()}</div>`;
 
+  let docsFor = ''; // งานที่กดเปิดรายการเอกสารไว้ทั้งที่ยังว่าง
   function vJob(id) {
     const j = job(id);
-    if (!j) return '<h1>ไม่พบงานนี้</h1><p><a href="#jobs">กลับไปหน้างาน</a></p>';
+    if (!j) return '<h1>ไม่พบงานนี้</h1><p><a href="#jobs">กลับไปหน้างานพัสดุ</a></p>';
     const rem = live('reminders').filter(r => r.jobId === id).sort((a, b) => !!a.doneAt - !!b.doneAt || C.byDue(a, b));
-    const logs = sortLogs(live('logs').filter(l => l.jobId === id));
+    const logs = sortLogs(live('logs').filter(l => l.jobId === id && l.type !== 'อัตโนมัติ')), showDocs = docs(j).length || docsFor === id; // ที่แอปจดเองดูได้ในหน้าบันทึก
     const info = [['สถานะ', j.status + (j.status === 'รอผู้อื่น' && j.waiting ? ` (${j.waiting})` : '')], ['เลขที่หนังสือ', j.docNo], ['วิธี', j.method], ['วงเงิน', j.budget ? Number(j.budget).toLocaleString('th-TH') + ' บาท' : ''], ['ผู้ขาย/ผู้รับจ้าง', j.vendor], ['ติดต่อ', j.contact], ['หมายเหตุ', j.note]].filter(x => x[1]);
     return `<p class="back"><a href="#jobs">งานทั้งหมด</a></p><div class="head"><h1>${esc(j.name)}</h1><div class="row">${btn('job-edit', id, 'แก้ไขงาน', '')}${online ? '' : btn('print', '', 'พิมพ์', '')}</div></div>
       <dl>${info.map(([k, v]) => `<dt>${k}</dt><dd class="pre">${esc(v)}</dd>`).join('')}</dl>
-      <h2>เตือนความจำ</h2>
-      ${rem.length ? `<ul class="list">${rem.map(r => remItem(r, 'doc')).join('')}</ul>` : '<p class="empty">ยังไม่มีวันครบกำหนดของงานนี้</p>'}<p class="under">${btn('rem-new', id, 'เพิ่มเตือนความจำ', '')}</p>
-      <h2>รายการเอกสาร</h2>
+      <h2>บันทึกของงานนี้</h2>${quick(id)}
+      ${logs.length ? `<ul class="list">${logs.map(l => logItem(l, 'doc')).join('')}</ul>` : ''}
+      ${rem.length ? `<h2>เตือนความจำ</h2><ul class="list">${rem.map(r => remItem(r, 'doc')).join('')}</ul>` : ''}
+      ${showDocs ? `<h2>รายการเอกสาร</h2>
       ${docs(j).length ? `<ul class="list">${docs(j).map(c => `<li><input type="checkbox" data-act="chk" data-id="${esc(c.id)}" data-job="${esc(id)}" aria-label="${esc(c.text)}"${c.doneAt ? ' checked' : ''}><div class="grow"><span class="${c.doneAt ? 'done' : ''}">${esc(c.text)}</span>${c.doneAt ? `<div class="mute">${C.fmtAt(c.doneAt)}</div>` : ''}</div><button type="button" class="link" data-act="chk-del" data-id="${esc(c.id)}" data-job="${esc(id)}" aria-label="ลบ ${esc(c.text)}">ลบ</button></li>`).join('')}</ul>` : `<p class="empty">ยังไม่มีรายการ ${btn('chk-start', id, 'ใส่รายการตั้งต้น', '')}</p>`}
-      <form class="row filters" data-form="chk" data-job="${esc(id)}" style="margin-top:8px"><input name="text" required placeholder="เพิ่มเอกสารที่ต้องมี" aria-label="เพิ่มเอกสาร" style="flex:1;width:auto"><button>เพิ่ม</button></form>
-      <h2>บันทึกเหตุการณ์</h2>${quick(id)}
-      ${logs.length ? `<ul class="list">${logs.map(l => logItem(l, 'doc')).join('')}</ul>` : ''}`;
+      <form class="row filters" data-form="chk" data-job="${esc(id)}" style="margin-top:8px"><input name="text" required placeholder="เพิ่มเอกสารที่ต้องมี" aria-label="เพิ่มเอกสาร" style="flex:1;width:auto"><button>เพิ่ม</button></form>` : ''}
+      <div class="row under mid">${btn('rem-new', id, 'เพิ่มเตือนความจำ')}${showDocs ? '' : btn('chk-open', id, 'เพิ่มรายการเอกสาร')}</div>`;
   }
   const ownerName = x => (letter(x.docId)?.title || job(x.jobId)?.name || '');
   const plainLogs = () => live('logs').filter(l => !l.docId); // ของหนังสืออยู่ในเส้นเวลาของเรื่องนั้น ไม่ปนที่นี่
@@ -479,6 +480,7 @@
       db.holidays.push(...add); commit(add.length ? `เพิ่ม ${add.length} วันแล้ว` : 'มีครบแล้ว');
     },
     'hol-del': id => { db.holidays = db.holidays.filter(h => h.id !== id); commit('ลบวันหยุดแล้ว'); },
+    'chk-open': id => { docsFor = id; render(); $('#view [data-form=chk]').scrollIntoView({ block: 'center' }); },
     'chk-start': id => { job(id).checklist.push(...STARTER.map(text => ({ id: uid(), text, doneAt: null }))); commit('ใส่รายการตั้งต้นแล้ว ปรับให้ตรงกับงานได้'); },
     print: () => window.print(),
     csv: () => download(`บันทึกพัสดุ-${C.ymd(new Date())}.csv`, C.makeCSV([['วันที่เกิดเหตุการณ์', 'ประเภท', 'งาน', 'รายละเอียด', 'แก้ไขภายหลัง'], ...filteredLogs().map(l => [C.fmtAt(l.at), l.type, ownerName(l), l.text, l.editedAt ? 'ใช่' : ''])]), 'text/csv'),

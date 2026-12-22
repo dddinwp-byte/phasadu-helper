@@ -22,7 +22,7 @@ h2{font:400 1.12rem/1.4 var(--font);margin:36px 0 12px;display:flex;align-items:
 h2::before,h2::after{content:"";flex:1;border-top:1px solid var(--line)}
 .head{display:grid;justify-items:center;gap:12px;text-align:center;margin-bottom:24px}.head .row{justify-content:center}
 .back{text-align:center;font-size:.95rem;margin:0 0 8px}
-.under{text-align:center;margin:10px 0 0}
+.under{text-align:center;margin:10px 0 0}.mid{justify-content:center;gap:20px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button{font:inherit;min-height:44px;padding:6px 16px;border:1px solid var(--ink);border-radius:2px;background:transparent;color:var(--ink);cursor:pointer}
 button:hover{background:var(--soft)}
