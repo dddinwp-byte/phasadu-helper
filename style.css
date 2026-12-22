@@ -72,6 +72,7 @@ dialog::backdrop{background:#10141b99}dialog form{display:grid;gap:14px}dialog h
 .end{display:flex;justify-content:flex-end;gap:10px}#err,#ask-text{margin:0}#err:empty{display:none}
 /* ตัวกรอง: รางเดียว ช่องที่เลือกนูนขึ้นมา */
 .segs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:18px;background:var(--well);margin-bottom:14px}
+.segs.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .seg{border:0;border-radius:14px;padding:8px 2px;line-height:1.35;background:none;color:var(--mute)}.seg b{display:block;font:400 1.45rem/1.25 var(--font)}
 .seg[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--shade)}
 /* ทะเบียน: หนึ่งเรื่องหนึ่งบัตร แตะได้ทั้งใบ */

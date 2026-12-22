@@ -76,14 +76,15 @@
 
   // ---------- หน้าต่างๆ ----------
   // ---------- งานที่ต้องทำ ----------
-  // ลำดับ: รับงาน (draft) → งานที่ต้องทำ → ทำเสร็จ (done) → ลงสารบรรณ → เสนอ/ส่ง หรือปิดงาน
-  // draft = ยังไม่ลงสารบรรณ จึงไม่ขึ้นทะเบียน, done = ทำเสร็จแล้วแต่ยังอยู่กับเรา งานเก่าที่ไม่มีสองค่านี้ถือว่าลงแล้วและยังไม่เสร็จ
+  // แยกตามว่างานอยู่ที่ใคร: อยู่กับเรา = แท็บงาน, เสนอ/ส่งไปแล้วหรือปิดแล้ว = สารบรรณ งานจึงอยู่ที่ใดที่หนึ่งเสมอ
+  // draft = ยังไม่เคยเสนอ/ส่งหรือปิด ตอนทำเสร็จครั้งแรกจะถามเลขหนังสือ (ค่า done จากรุ่นก่อนไม่ใช้แล้ว)
   // doOn = วันที่จะทำ, reminders ที่ coming = งานที่ยังมาไม่ถึง
   let tk = 'in', from = 'todo';
   const today = () => C.ymd(new Date());
-  const filed = () => live('letters').filter(l => !l.draft);
+  const filed = () => live('letters').filter(l => last(l).kind !== 'in');
+  const logged = () => live('letters').filter(l => !l.draft); // เคยลงสารบรรณแล้ว รวมที่รับกลับมาอยู่กับเรา ใช้กับไฟล์ส่งออก
   const TODO = {
-    in: ['งาน', () => live('letters').filter(l => last(l).kind === 'in' && !l.done), l => last(l).at],
+    in: ['งาน', () => live('letters').filter(l => last(l).kind === 'in'), l => last(l).at],
     now: ['ทำวันนี้', () => TODO.in[1]().filter(l => l.doOn && l.doOn <= today()), l => l.doOn],
     later: ['อนาคต', () => TODO.in[1]().filter(l => l.doOn > today()), l => l.doOn],
     soon: ['กำลังจะมา', () => live('reminders').filter(r => r.coming), r => r.date],
@@ -103,28 +104,23 @@
       ${due.length ? `<h2>เตือนความจำ (${due.length})</h2><ul class="list slim">${due.map(r => remItem(r, true)).join('')}</ul>` : ''}`;
   }
   // ---------- ทะเบียนสารบรรณ ----------
-  let dq = '', dt = 'in';
+  let dq = '', dt = 'out';
   const since = l => { const m = last(l); return C.heldText(m.at, nowAt(), holidays()); };
-  function age(l) { // เกิน 3 วันทำการเป็นสีเหลือง เกิน 7 เป็นสีแดง
-    const m = last(l); if (m.kind !== 'in') return '';
-    const n = C.workdaysBetween(m.at.slice(0, 10), C.ymd(new Date()), holidays());
-    return n >= 7 ? 'overdue' : n >= 3 ? 'soon' : '';
-  }
   const place = l => { const m = last(l); return m.kind === 'in' ? `อยู่กับเรา ${since(l)}` : m.kind === 'out' ? `อยู่ที่ ${m.who} ${since(l)}` : 'ปิดงานแล้ว'; };
-  // หน้าจอไม่บอกระยะเวลา ใช้แค่สีของชื่อเรื่องเตือนเรื่องที่ค้างนาน (ตัวเลขเต็มอยู่ในไฟล์ CSV)
+  // หน้าจอไม่บอกระยะเวลา ตัวเลขเต็มอยู่ในไฟล์ CSV
   const whereNow = l => last(l).kind === 'out' ? `อยู่ที่ ${last(l).who}` : 'อยู่กับเรา';
   const urgent = l => l.urgency && l.urgency !== 'ปกติ' ? ` <span class="tag hot">${esc(l.urgency)}</span>` : '';
   // ปิดแล้วบอกแค่ว่าปิดงาน ยังไม่ปิดบอกแค่ที่อยู่ล่าสุด รายละเอียดอยู่ในหน้างาน
   function letterItem(l) {
     const shut = last(l).kind === 'close', no = esc(l.regNo || '–').replace(/\//g, '/<wbr>');
     return `<li><div class="no">${shut ? `<span class="shut">ปิดงาน</span>${l.regNo ? no : ''}` : `<span class="lbl">เลขรับ</span>${no}`}</div>
-      <div><span class="${age(l)}">${docLink(l.id)}</span>${shut ? '' : `${urgent(l)}<div class="mute">${esc(whereNow(l))}</div>`}</div></li>`;
+      <div>${docLink(l.id)}${shut ? '' : `${urgent(l)}<div class="mute">${esc(whereNow(l))}</div>`}</div></li>`;
   }
   const byAge = (a, b) => last(a).at.localeCompare(last(b).at);
   function filteredLetters() {
     const q = dq.toLowerCase();
     return filed().filter(l => (dt === 'all' || last(l).kind === dt) && [titleOf(l), l.docNo, l.regNo, l.from, l.note, ...l.moves.flatMap(m => [m.who, m.note])].join(' ').toLowerCase().includes(q))
-      .sort(dt === 'in' || dt === 'out' ? byAge : (a, b) => byAge(b, a));
+      .sort(dt === 'out' ? byAge : (a, b) => byAge(b, a));
   }
   const docRows = () => { const L = filteredLetters(); return L.length ? `<ul class="list reg">${L.map(letterItem).join('')}</ul>` : dq ? '<p class="empty">ไม่พบงานที่ค้นหา</p>' : ''; };
   function vDocs() {
@@ -133,7 +129,7 @@
     const old = !online && has && (!db.lastBackup || Date.now() - new Date(db.lastBackup) > 7 * 864e5);
     return `<div class="head"><div><h1>ทะเบียนสารบรรณ</h1><div class="mute">${C.fmtDate(C.ymd(now))}</div></div></div>
       ${old ? `<p class="note">${db.lastBackup ? 'ไม่ได้สำรองข้อมูลมาเกิน 7 วันแล้ว' : 'ยังไม่เคยสำรองข้อมูล'} <a href="#data">ไปสำรองข้อมูล</a></p>` : ''}
-      <div class="segs filters" role="group" aria-label="กรองสถานะ">${[['in', 'อยู่กับเรา'], ['out', 'ส่งไปแล้ว'], ['close', 'ปิดแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button type="button" class="seg" data-act="let-tab" data-id="${k}" aria-pressed="${dt === k}"><b>${n(k)}</b>${t}</button>`).join('')}</div>
+      <div class="segs three filters" role="group" aria-label="กรองสถานะ">${[['out', 'ส่งไปแล้ว'], ['close', 'ปิดแล้ว'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button type="button" class="seg" data-act="let-tab" data-id="${k}" aria-pressed="${dt === k}"><b>${n(k)}</b>${t}</button>`).join('')}</div>
       <input class="filters" type="search" data-q="docs" value="${esc(dq)}" placeholder="ค้นหาเรื่อง เลขรับ เลขที่ หรือชื่อผู้รับ" aria-label="ค้นหางาน">
       <div id="rows">${docRows()}</div>`;
   }
@@ -172,11 +168,11 @@
     if (!l) return '<h1>ไม่พบงานนี้</h1><p><a href="#docs">กลับไปทะเบียนสารบรรณ</a></p>';
     const k = last(l).kind, got = l.moves[0].at;
     const pr = project(l.projectId), [back, backName] = backLink();
-    const info = [['โครงการ', pr && pr.name, pr && `<a href="#proj-${esc(pr.id)}">${esc(pr.name)}</a>`], ['เลขที่หนังสือ', l.docNo], ['ลงวันที่', l.docDate && C.fmtDate(l.docDate)], ['จาก', l.from], ['วันที่อนุมัติ', l.approvedOn && C.fmtDate(l.approvedOn)], ['จะทำวันที่', k === 'in' && !l.done && l.doOn && C.fmtDate(l.doOn)], ['หมายเหตุ', l.note]].filter(x => x[1]);
+    const info = [['โครงการ', pr && pr.name, pr && `<a href="#proj-${esc(pr.id)}">${esc(pr.name)}</a>`], ['เลขที่หนังสือ', l.docNo], ['ลงวันที่', l.docDate && C.fmtDate(l.docDate)], ['จาก', l.from], ['วันที่อนุมัติ', l.approvedOn && C.fmtDate(l.approvedOn)], ['จะทำวันที่', k === 'in' && l.doOn && C.fmtDate(l.doOn)], ['หมายเหตุ', l.note]].filter(x => x[1]);
     const stamp = `<div class="stamp"><b>${l.moves[0].who ? 'รับงาน' : 'ตั้งเรื่อง'}</b><dl><dt>เลขรับ</dt><dd>${esc(l.regNo) || '&nbsp;'}</dd><dt>วันที่</dt><dd>${C.fmtDate(got.slice(0, 10))}</dd><dt>เวลา</dt><dd>${esc(got.slice(11))} น.</dd></dl></div>`;
     return `<p class="back"><a href="#${esc(back)}">${esc(backName)}</a></p><div class="head"><h1>${esc(titleOf(l))}${urgent(l)}</h1>${btn('let-edit', id, 'แก้ไขข้อมูลงาน', 'link')}</div>
       <div class="sheet${info.length ? '' : ' one'}">${info.length ? `<dl>${info.map(([a, b, html]) => `<dt>${a}</dt><dd class="pre">${html || esc(b)}</dd>`).join('')}</dl>` : ''}${stamp}</div>
-      <div class="now"><div class="row">${l.draft ? btn('todo-done', id, 'ทำเสร็จ ลงสารบรรณ', 'pri') : k === 'in' ? (l.done ? btn('let-redo', id, 'กลับไปทำต่อ') : '') + btn('let-send', id, 'เสนอ / ส่ง', 'pri') + btn('let-close', id, 'ปิดงาน') : k === 'out' ? btn('let-send', id, 'ส่งต่อ') + btn('let-recv', id, 'รับกลับ', 'pri') + btn('let-close', id, 'ปิดงาน') : btn('let-recv', id, 'เปิดงานอีกครั้ง', '')}</div></div>
+      <div class="now"><div class="row">${l.draft ? btn('todo-done', id, 'ทำเสร็จ ลงสารบรรณ', 'pri') : k === 'in' ? btn('let-send', id, 'เสนอ / ส่ง', 'pri') + btn('let-close', id, 'ปิดงาน') : k === 'out' ? btn('let-send', id, 'ส่งต่อ') + btn('let-recv', id, 'รับกลับ', 'pri') + btn('let-close', id, 'ปิดงาน') : btn('let-recv', id, 'เปิดงานอีกครั้ง', '')}</div></div>
       ${vTimeline(l)}
       ${vNotes(l)}`;
   }
@@ -242,7 +238,7 @@
     <h2>สำรองและกู้คืน</h2><p>${code ? 'ข้อมูลอยู่ในเครื่องนี้และสำเนาออนไลน์ที่เข้ารหัสไว้ เปิดอ่านได้ด้วยรหัสสมุดเท่านั้น ควรมีไฟล์สำรองไว้เผื่อรหัสหาย' : online ? 'ข้อมูลเก็บออนไลน์กับหน้าเว็บนี้ แยกเป็นของแต่ละบัญชี เปิดจากเครื่องไหนด้วยบัญชี Claude เดิมก็เห็นข้อมูลชุดเดียวกัน ถ้าลบหน้าเว็บนี้ ข้อมูลจะถูกลบไปด้วย จึงควรมีไฟล์สำรองไว้' : 'ข้อมูลเก็บอยู่ในเบราว์เซอร์นี้เท่านั้น ไม่ได้ส่งขึ้นเซิร์ฟเวอร์ใด ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย จึงควรสำรองเป็นประจำ'}</p>
     ${online ? '' : `<p class="mute">สำรองล่าสุด: ${db.lastBackup ? C.fmtAt((d => `${C.ymd(d)}T${C.hm(d)}`)(new Date(db.lastBackup))) : 'ยังไม่เคย'}</p>`}
     <div class="row">${canDownload() ? btn('backup', '', 'สำรองข้อมูล', 'pri') : ''}<button type="button" data-act="restore">กู้คืนจากไฟล์</button><input type="file" id="file" accept=".json,application/json" hidden></div>
-    ${canDownload() && filed().length ? `<h2>ส่งออกทะเบียน</h2>${btn('let-csv', '', 'ส่งออกทะเบียนเป็น Excel (CSV)', '')}` : ''}
+    ${canDownload() && logged().length ? `<h2>ส่งออกทะเบียน</h2>${btn('let-csv', '', 'ส่งออกทะเบียนเป็น Excel (CSV)', '')}` : ''}
     ${oldJobs().length + plainLogs().length ? `<h2>ข้อมูลจากแท็บเดิม</h2><p>งานพัสดุเดิม ${oldJobs().length} งาน และบันทึก ${plainLogs().length} รายการยังเก็บไว้ครบ และรวมอยู่ในไฟล์สำรอง</p>${canDownload() && plainLogs().length ? btn('csv', '', 'ส่งออกบันทึกเดิมเป็น Excel (CSV)', '') : ''}` : ''}
     ${canDownload() ? `<h2>ให้ปฏิทินในมือถือช่วยเตือน</h2><p>แอปนี้แสดงเรื่องที่ต้องทำเมื่อเปิดดู แต่ส่งเสียงเตือนตอนปิดแอปไม่ได้ ส่งออกไปเข้า Google Calendar หรือปฏิทินในมือถือเพื่อให้เตือนได้ รายการที่เพิ่มหรือแก้ภายหลังต้องส่งออกใหม่</p>${btn('ics', '', 'ส่งออกไปปฏิทิน (.ics)', '')}` : ''}
     <h2>รุ่นของแอป</h2>${vVer()}`;
@@ -299,7 +295,7 @@
     if (gated()) { $('#view').innerHTML = `<div class="solo">${vGate()}${vVer()}</div>`; if (!verMsg) checkVersion(); return; }
     const h = location.hash.slice(1), id = h.startsWith('doc-') ? h.slice(4) : '', pid = h.startsWith('proj-') ? h.slice(5) : '', V = { todo: vTodo, docs: vDocs, projects: () => pid ? vProject(pid) : vProjects(), people: vPeople, data: vData, trash: vTrash, holidays: vHolidays }, name = id ? 'docs' : pid ? 'projects' : Object.hasOwn(V, h) ? h : 'todo';
     if (!id && ['todo', 'docs', 'projects'].includes(name)) from = pid ? h : name; // กลับจากหน้างานไปที่รายการที่เปิดมา
-    if (id && !page && !WAIT[st.status]) { const l = letter(id); if (l && (l.done || last(l).kind !== 'in')) from = 'docs'; } // เปิดลิงก์ของงานตรงๆ ให้แท็บและปุ่มย้อนกลับเป็นรายการที่มีงานนั้น
+    if (id && !page && !WAIT[st.status]) { const l = letter(id); if (l && last(l).kind !== 'in') from = 'docs'; } // เปิดลิงก์ของงานตรงๆ ให้แท็บและปุ่มย้อนกลับเป็นรายการที่มีงานนั้น
     const tab = !id ? name : from.startsWith('proj-') ? 'projects' : from, key = id || (pid ? h : name);
     const f = document.activeElement?.closest?.('#view [data-act]'), sel = f && `[data-act="${f.dataset.act}"][data-id="${CSS.escape(f.dataset.id || '')}"]`;
     keep(); if (!WAIT[st.status] && page !== key) { page = key; notesFor = drafts[page]?.['quick.text'] ? id : ''; } // เข้าหน้างานใหม่ให้พับไว้ เว้นแต่มีข้อความพิมพ์ค้าง
@@ -333,7 +329,7 @@
     openForm(l.draft ? 'ทำเสร็จ ลงสารบรรณ' : 'ทำเสร็จ', `<p class="mute" style="margin:0">${esc(titleOf(l))}</p>${l.draft ? numFields(l) : ''}
       <label>บันทึกงานที่ทำ (ไม่ใส่ก็ได้)<textarea name="work"></textarea></label>
       ${approved(l)}
-      <label>ขั้นต่อไป<select name="next">${opts([['out', 'เสนอ / ส่งต่อ'], ['close', 'ปิดงาน'], ['', 'เก็บไว้ในสารบรรณก่อน']], 'out')}</select></label>`,
+      <label>ขั้นต่อไป<select name="next">${opts([['out', 'เสนอ / ส่งต่อ'], ['close', 'ปิดงาน']], 'out')}</select></label>`,
     d => {
       const l = letter(id); if (!l) return gone();
       const { next, work, ...x } = d, was = last(l).id;
@@ -342,10 +338,10 @@
         if (bad) return bad;
         l.moves = moves;
       }
-      Object.assign(l, x, { draft: false, done: true, doOn: '' }); dt = 'in';
+      Object.assign(l, x); if (next === 'close') { l.draft = false; l.doOn = ''; dt = 'close'; }
       if (work) addLog({ docId: id, moveId: was }, work, 'ทั่วไป');
-      commit(next === 'close' ? 'ปิดงานแล้ว' : 'ลงสารบรรณแล้ว');
-      // ต่อด้วยแบบฟอร์มส่ง ถ้ากดยกเลิก งานก็ยังอยู่ในสารบรรณ
+      commit(next === 'close' ? 'ปิดงานแล้ว' : '');
+      // ต่อด้วยแบบฟอร์มส่ง ลงสารบรรณเมื่อส่งจริง ถ้ากดยกเลิก งานยังอยู่ในแท็บงาน
       if (next === 'out') $('#dlg').addEventListener('close', () => moveForm(id, 'out'), { once: true });
     });
   }
@@ -433,10 +429,10 @@
       if (p) x.who = pname(p); else if (out && !x.who) return 'กรุณาใส่ชื่อผู้รับ';
       const moves = m ? l.moves.map(y => y.id === mid ? { ...y, ...x } : y) : [...l.moves, { id: nid, kind, createdAt: new Date().toISOString(), ...x }];
       const bad = !same && C.checkMoves(moves, nowAt()); if (bad) return bad;
-      l.moves = moves; if (shut) l.approvedOn = d.approvedOn; if (!m) { l.doOn = d.doOn || ''; if (kind === 'in') l.done = false; } // รับกลับมาคือมีงานต้องทำอีก ส่วน ออกจากมือเราแล้ว วันทำเดิมไม่ใช้ต่อ
+      l.moves = moves; if (shut) l.approvedOn = d.approvedOn; if (!m) { l.doOn = d.doOn || ''; if (kind !== 'in') { l.draft = false; dt = kind; } } // ออกจากมือเราแล้วจึงลงสารบรรณ วันทำเดิมไม่ใช้ต่อ
       if (out && !m && !p && d.keep && !db.people.some(q => pname(q) === x.who)) addPerson(x.who, '');
       if (d.work) addLog({ docId: id, moveId: nid }, d.work, 'ทั่วไป');
-      commit(m ? (d.work ? 'บันทึกแล้ว ' + C.fmtAt(nowAt()) : 'แก้ไขแล้ว') : out ? `บันทึกว่าส่งถึง ${x.who} แล้ว` : kind === 'close' ? 'ปิดงานแล้ว' : 'รับกลับแล้ว อยู่ในหน้างาน');
+      commit(m ? (d.work ? 'บันทึกแล้ว ' + C.fmtAt(nowAt()) : 'แก้ไขแล้ว') : out ? `บันทึกว่าส่งถึง ${x.who} แล้ว` : kind === 'close' ? 'ปิดงานแล้ว' : 'รับกลับแล้ว อยู่ในแท็บงาน');
     }, m && l.moves.length > 1 && last(l).id === mid && (async () => { // ลบได้เฉพาะขั้นล่าสุด เส้นทางจะได้ไม่ขาดตอน
       if (!await ask('ลบขั้นตอนล่าสุดนี้? งานจะกลับไปอยู่ขั้นก่อนหน้า และกู้คืนขั้นนี้ไม่ได้')) return false;
       const l = letter(id); if (!l || l.moves.length < 2 || last(l).id !== mid) { gone(); return true; }
@@ -526,10 +522,9 @@
     'let-send': id => moveForm(id, 'out'), 'let-recv': id => moveForm(id, 'in'), 'let-close': id => moveForm(id, 'close'),
     'todo-tab': id => { tk = id; render(); }, 'todo-done': id => doneForm(id),
     'soon-new': () => comingForm(), 'soon-edit': id => comingForm(find('reminders', id)), 'soon-got': id => letterForm(null, id),
-    'let-redo': id => { const l = letter(id); if (!l) return gone(); l.done = false; if (l.moves.length === 1) l.draft = true; commit('กลับไปอยู่ในหน้างานแล้ว'); }, // เพิ่งรับครั้งแรก ถอยออกจากสารบรรณด้วย
     'let-tab': id => { dt = id; render(); },
     'move-edit': (id, el) => moveForm(el.dataset.job, '', id),
-    'let-csv': () => { const now = nowAt(); download(`ทะเบียนสารบรรณ-${C.ymd(new Date())}.csv`, C.makeCSV([['เลขรับสารบรรณ', 'เลขที่หนังสือ', 'ลงวันที่', 'เรื่อง', 'จาก', 'ความเร่งด่วน', 'รับครั้งแรก', 'ส่งล่าสุดถึง', 'ส่งล่าสุดเมื่อ', 'สถานะ', 'รวมอยู่กับเรา', 'โครงการ', 'วันที่อนุมัติ'], ...filed().sort((a, b) => byAge(b, a)).map(l => { // ปุ่มอยู่ในหน้าตั้งค่า จึงส่งออกครบทุกงาน ไม่ตามช่องที่เลือกค้างไว้ในทะเบียน
+    'let-csv': () => { const now = nowAt(); download(`ทะเบียนสารบรรณ-${C.ymd(new Date())}.csv`, C.makeCSV([['เลขรับสารบรรณ', 'เลขที่หนังสือ', 'ลงวันที่', 'เรื่อง', 'จาก', 'ความเร่งด่วน', 'รับครั้งแรก', 'ส่งล่าสุดถึง', 'ส่งล่าสุดเมื่อ', 'สถานะ', 'รวมอยู่กับเรา', 'โครงการ', 'วันที่อนุมัติ'], ...logged().sort((a, b) => byAge(b, a)).map(l => { // ปุ่มอยู่ในหน้าตั้งค่า จึงส่งออกครบทุกงาน ไม่ตามช่องที่เลือกค้างไว้ในทะเบียน
       const o = l.moves.filter(m => m.kind === 'out').pop();
       return [l.regNo, l.docNo, l.docDate && C.fmtDate(l.docDate), titleOf(l), l.from, l.urgency, C.fmtAt(l.moves[0].at), o?.who, o && C.fmtAt(o.at), place(l), C.totalText(l.moves, 'in', now), project(l.projectId)?.name, l.approvedOn && C.fmtDate(l.approvedOn)];
     })]), 'text/csv'); },
