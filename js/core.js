@@ -58,6 +58,7 @@
       const end = i === moves.length - 1;
       until(m); out.push({ type: 'move', move: m, no: i + 1, last: end }); until(end ? null : moves[i + 1]);
     });
+    until();
     return out;
   }
   // รวมขั้นตอนของหนังสือหลายเรื่องในงานเดียวกันเป็นเส้นเดียว (sort คงลำดับเดิมเมื่อเวลาเท่ากัน)
