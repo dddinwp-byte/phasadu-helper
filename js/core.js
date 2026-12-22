@@ -48,18 +48,6 @@
     const n = minutes(a, b);
     return fmtSpan(n, dayDiff(a, b)) + (n < 1440 ? '' : ` (${workdaysBetween(a.slice(0, 10), b.slice(0, 10), hol)} วันทำการ)`);
   }
-  // รวมเส้นทางกับบันทึกงานเป็นลำดับเดียว เก่าไปใหม่
-  function timeline(moves, logs, now) {
-    const L = logs.slice().sort((a, b) => (a.at + (a.createdAt || '')).localeCompare(b.at + (b.createdAt || ''))), out = [];
-    // นาทีเดียวกัน ใช้ลำดับที่กดบันทึกจริงตัดสิน
-    const before = (g, m) => g.at < m.at || (g.at === m.at && !!g.createdAt && !!m.createdAt && g.createdAt < m.createdAt);
-    const until = m => { while (L.length && (!m || before(L[0], m))) out.push({ type: 'log', log: L.shift() }); };
-    segments(moves, now).forEach((m, i) => {
-      const end = i === moves.length - 1;
-      until(m); out.push({ type: 'move', move: m, no: i + 1, last: end }); until(end ? null : moves[i + 1]);
-    });
-    return out;
-  }
   // เวลาต้องเรียงตามลำดับและไม่อยู่ในอนาคต ไม่อย่างนั้นจำนวนวันจะเพี้ยน
   function checkMoves(moves, now) {
     for (let i = 0; i < moves.length; i++) {
@@ -153,6 +141,6 @@
   }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const api = { timeline, segments, totalMin, totalText, heldText, checkMoves, isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
+  const api = { segments, totalMin, totalText, heldText, checkMoves, isWorkday, addWorkdays, workdaysBetween, nextWorkday, fixedHolidays, ymd, hm, addDays, addMonths, daysBetween, fmtDate, fmtDue, fmtAt, bucket, countdown, nextDue, byDue, makeICS, makeCSV, empty, checkBackup, esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(this);

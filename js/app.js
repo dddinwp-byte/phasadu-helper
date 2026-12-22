@@ -105,30 +105,29 @@
       ${due.length ? `<h2>เตือนความจำ (${due.length})</h2><ul class="list">${due.map(r => remItem(r, true)).join('')}</ul>` : ''}`;
   }
   const moveText = m => m.kind === 'in' ? (m.who ? `รับจาก ${m.who}` : 'ตั้งเรื่องเอง') : m.kind === 'out' ? `ส่งถึง ${m.who}${m.action ? ' ' + m.action : ''}` : 'ปิดเรื่อง';
-  function vTimeline(l, logs) {
-    const now = nowAt(), k = last(l).kind;
-    const one = x => {
-      const [cls, dot, title, at, note, act, id] = x.type === 'log'
-        ? ['log', '', '', x.log.at, x.log.text, 'log-edit', x.log.id]
-        : [x.move.kind, x.no, moveText(x.move), x.move.at, x.move.note, 'move-edit', x.move.id];
-      return `<li class="${cls}"><span class="dot" aria-hidden="true">${dot}</span><button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="${act}" data-id="${esc(id)}" data-job="${esc(l.id)}">${title ? `<strong>${esc(title)}</strong>` : ''}<span class="mute"><time>${C.fmtAt(at)}</time>${x.type === 'log' && !['ทั่วไป', 'อัตโนมัติ'].includes(x.log.type) ? ' · ' + esc(x.log.type) : ''}</span>${note ? `<span class="pre">${esc(note)}</span>` : ''}</button></li>`;
-    };
-    return `<h2>เส้นเวลา</h2><div class="sides" aria-hidden="true"><span>เรา</span><span>ผู้อื่น</span></div>
-      <ol class="tl">${C.timeline(l.moves, logs, now).map(one).join('')}${k === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>`;
+  const entry = (act, id, l, title, at, tag, text) => `<button type="button" class="ev" title="แตะเพื่อแก้ไข" data-act="${act}" data-id="${esc(id)}" data-job="${esc(l.id)}">${title ? `<strong>${esc(title)}</strong>` : ''}<span class="mute"><time>${C.fmtAt(at)}</time>${tag ? ' · ' + esc(tag) : ''}</span>${text ? `<span class="pre">${esc(text)}</span>` : ''}</button>`;
+  const vTimeline = l => `<h2>เส้นเวลา</h2><div class="sides" aria-hidden="true"><span>เรา</span><span>ผู้อื่น</span></div>
+      <ol class="tl">${l.moves.map((m, i) => `<li class="${m.kind}"><span class="dot" aria-hidden="true">${i + 1}</span>${entry('move-edit', m.id, l, moveText(m), m.at, '', m.note)}</li>`).join('')}${last(l).kind === 'close' ? '' : '<li class="nowli"><span class="dot" aria-hidden="true"></span><div class="ev mute">ตอนนี้</div></li>'}</ol>`;
+  // สิ่งที่จดไว้ไม่ขึ้นเส้นเวลา เก็บพับไว้ กดดูเมื่ออยากดู
+  let notesFor = '';
+  function vNotes(l) {
+    const L = sortLogs(live('logs').filter(x => x.docId === l.id)), open = notesFor === l.id;
+    if (!L.length) return '';
+    return `<p class="under"><button type="button" data-act="notes" data-id="${esc(l.id)}" aria-expanded="${open}">${open ? 'ซ่อนที่จดไว้' : `ดูที่จดไว้ (${L.length})`}</button></p>
+      ${open ? `<ul class="list notes">${L.map(x => `<li>${entry('log-edit', x.id, l, '', x.at, ['ทั่วไป', 'อัตโนมัติ'].includes(x.type) ? '' : x.type, x.text)}</li>`).join('')}</ul>` : ''}`;
   }
   function vDoc(id) {
     const l = letter(id);
     if (!l) return '<h1>ไม่พบหนังสือนี้</h1><p><a href="#docs">กลับไปทะเบียนหนังสือ</a></p>';
-    const now = nowAt(), k = last(l).kind, got = l.moves[0].at;
+    const k = last(l).kind, got = l.moves[0].at;
     const info = [['เลขที่หนังสือ', l.docNo], ['ลงวันที่', l.docDate && C.fmtDate(l.docDate)], ['จาก', l.from], ['หมายเหตุ', l.note]].filter(x => x[1]);
     const rem = live('reminders').filter(r => r.docId === id).sort((a, b) => !!a.doneAt - !!b.doneAt || C.byDue(a, b));
-    const logs = live('logs').filter(x => x.docId === id);
     const stamp = `<div class="stamp"><b>${l.moves[0].who ? 'รับหนังสือ' : 'ตั้งเรื่อง'}</b><dl><dt>เลขรับ</dt><dd>${esc(l.regNo) || '&nbsp;'}</dd><dt>วันที่</dt><dd>${C.fmtDate(got.slice(0, 10))}</dd><dt>เวลา</dt><dd>${esc(got.slice(11))} น.</dd></dl></div>`;
     return `<p class="back"><a href="#docs">ทะเบียนหนังสือ</a></p><div class="head"><h1>${esc(l.title)}${urgent(l)}</h1>${btn('let-edit', id, 'แก้ไขข้อมูลหนังสือ', 'link')}</div>
       <div class="sheet"><dl>${info.map(([a, b]) => `<dt>${a}</dt><dd class="pre">${esc(b)}</dd>`).join('')}${info.length ? '' : '<dt>ยังไม่ได้กรอกรายละเอียด</dt>'}</dl>${stamp}</div>
       <div class="now"><div class="row">${k === 'in' ? btn('let-send', id, 'เสนอ / ส่ง', 'pri') + btn('let-close', id, 'ปิดเรื่อง', '') : k === 'out' ? btn('let-recv', id, 'รับกลับ', 'pri') + btn('let-send', id, 'ส่งต่อไปที่อื่น', '') + btn('let-close', id, 'ปิดเรื่อง', '') : btn('let-recv', id, 'เปิดเรื่องอีกครั้ง', '')}</div></div>
-      ${vTimeline(l, logs)}
-      <h2>จดงานของเรื่องนี้</h2>${quick(id)}
+      ${vTimeline(l)}
+      <h2>จดงานของเรื่องนี้</h2>${quick(id)}${vNotes(l)}
       <h2>เตือนความจำ</h2>${rem.length ? `<ul class="list">${rem.map(x => remItem(x)).join('')}</ul>` : '<p class="empty">ยังไม่มีวันครบกำหนดของเรื่องนี้</p>'}<p class="under">${btn('rem-doc', id, 'เพิ่มเตือนความจำ', '')}</p>`;
   }
   const people = () => db.people.slice().sort((a, b) => (a.order || 0) - (b.order || 0) || a.id.localeCompare(b.id));
@@ -350,6 +349,7 @@
   const acts = {
     'let-new': () => letterForm(), 'let-edit': id => letterForm(letter(id)),
     'let-send': id => moveForm(id, 'out'), 'let-recv': id => moveForm(id, 'in'), 'let-close': id => moveForm(id, 'close'),
+    notes: id => { notesFor = notesFor === id ? '' : id; render(); },
     'let-tab': id => { dt = id; render(); },
     'move-edit': (id, el) => moveForm(el.dataset.job, '', id),
     'let-csv': () => { const now = nowAt(); download(`ทะเบียนหนังสือ-${C.ymd(new Date())}.csv`, C.makeCSV([['เลขรับสารบรรณ', 'เลขที่หนังสือ', 'ลงวันที่', 'เรื่อง', 'จาก', 'ความเร่งด่วน', 'รับครั้งแรก', 'ส่งล่าสุดถึง', 'ส่งล่าสุดเมื่อ', 'สถานะ', 'รวมอยู่กับเรา'], ...filteredLetters().map(l => {
