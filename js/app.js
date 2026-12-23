@@ -155,7 +155,7 @@
       ${part('ยังไม่ปิดงาน', J.filter(l => !isShut(l)))}${part('ปิดงานแล้ว', J.filter(isShut))}`;
   }
   const backLink = () => { const p = from.startsWith('proj-') && project(from.slice(5)); return p ? [from, p.name] : { todo: ['todo', 'งาน'], docs: ['docs', 'ทะเบียนสารบรรณ'] }[from] || ['projects', 'โครงการ']; };
-  const moveText = m => m.kind === 'in' ? (m.who ? `รับจาก ${m.who}` : 'ตั้งเรื่องเอง') : m.kind === 'out' ? `ส่งถึง ${m.who}${m.action ? ' ' + m.action : ''}` : 'ปิดงาน';
+  const moveText = m => m.kind === 'in' ? (m.who ? `รับจาก ${m.who}` : 'รับงาน') : m.kind === 'out' ? `ส่งถึง ${m.who}${m.action ? ' ' + m.action : ''}` : 'ปิดงาน';
   // ขั้นปิดงานโชว์ข้อความที่บันทึกไว้เลย เรียงเก่าไปใหม่ตามเส้นเวลา ขั้นอื่นบอกแค่จำนวน แตะเข้าไปอ่าน
   const step = (l, m) => {
     const L = stepLogs(l, m.id), shut = m.kind === 'close';
@@ -180,7 +180,7 @@
     const k = last(l).kind, got = l.moves[0].at;
     const pr = project(l.projectId), [back, backName] = backLink();
     const info = [['โครงการ', pr && pr.name, pr && `<a href="#proj-${esc(pr.id)}">${esc(pr.name)}</a>`], ['เลขที่หนังสือ', l.docNo], ['ลงวันที่', l.docDate && C.fmtDate(l.docDate)], ['จาก', l.from], ['วันที่อนุมัติ', l.approvedOn && C.fmtDate(l.approvedOn)], ['จะทำวันที่', k === 'in' && l.doOn && C.fmtDate(l.doOn)], ['หมายเหตุ', l.note]].filter(x => x[1]);
-    const stamp = `<div class="stamp"><b>${l.moves[0].who ? 'รับงาน' : 'ตั้งเรื่อง'}</b><dl><dt>เลขรับ</dt><dd>${esc(l.regNo) || '&nbsp;'}</dd><dt>วันที่</dt><dd>${C.fmtDate(got.slice(0, 10))}</dd><dt>เวลา</dt><dd>${esc(got.slice(11))} น.</dd></dl></div>`;
+    const stamp = `<div class="stamp"><b>รับงาน</b><dl><dt>เลขรับ</dt><dd>${esc(l.regNo) || '&nbsp;'}</dd><dt>วันที่</dt><dd>${C.fmtDate(got.slice(0, 10))}</dd><dt>เวลา</dt><dd>${esc(got.slice(11))} น.</dd></dl></div>`;
     return `<p class="back"><a href="#${esc(back)}">${esc(backName)}</a></p><div class="head"><h1>${esc(titleOf(l))}${urgent(l)}</h1>${btn('let-edit', id, 'แก้ไขข้อมูลงาน', 'link')}</div>
       <div class="sheet${info.length ? '' : ' one'}">${info.length ? `<dl>${info.map(([a, b, html]) => `<dt>${a}</dt><dd class="pre">${html || esc(b)}</dd>`).join('')}</dl>` : ''}${stamp}</div>
       <div class="now"><div class="row">${l.draft ? btn('todo-done', id, 'ทำเสร็จ ลงสารบรรณ', 'pri') : k === 'in' ? btn('let-send', id, 'เสนอ / ส่ง', 'pri') + btn('let-close', id, 'ปิดงาน') : k === 'out' ? btn('let-send', id, 'ส่งต่อ') + btn('let-recv', id, 'รับกลับ', 'pri') + btn('let-close', id, 'ปิดงาน') : btn('let-recv', id, 'เปิดงานอีกครั้ง', '')}</div></div>
@@ -383,19 +383,19 @@
     }));
   }
   function addProject(name, note = '') { const id = uid(); db.jobs.push({ id, project: true, name, note, checklist: [], createdAt: new Date().toISOString() }); return id; }
+  // เพิ่มงานใหม่ถามเท่าที่จำเป็น วันที่จะทำกับความเร่งด่วนอยู่ในแก้ไขงาน รับจากใครใส่ได้ที่ขั้นแรกของเส้นเวลา
   function letterForm(l, soonId, projId) { // soonId: รับงานที่จดไว้ว่ากำลังจะมา, projId: เพิ่มจากหน้าโครงการ
     const id = l && l.id, soon = !l && soonId && find('reminders', soonId); cur = ['let', id, soonId, projId];
     const v = l || (soon ? { title: soon.title, note: soon.note } : { projectId: projId }), was = projectOf(v), binned = was?.deletedAt && was;
     openForm(l ? 'แก้ไขงาน' : soonId ? 'รับงาน' : 'รับงาน/เพิ่มงาน', `<label>เรื่อง<input name="title" required value="${esc(v.title)}" placeholder="เช่น ขออนุมัติจัดซื้อวัสดุสำนักงาน"></label>
       <label>โครงการ<select name="project">${opts([['', 'ไม่อยู่ในโครงการ'], ...(binned ? [[binned.id, `${binned.name} (อยู่ในถังขยะ)`]] : []), ...projects().map(p => [p.id, p.name]), ['new', 'เพิ่มโครงการใหม่…']], projectOf(v)?.id)}</select></label><label id="pn" hidden>ชื่อโครงการใหม่<input name="projName"></label>
-      ${l ? '' : `<label>รับจากใคร<input name="who" list="names" value="${esc(soon?.who)}" placeholder="ว่างไว้ถ้าตั้งเรื่องเอง"></label>${names()}
-      <label>วันเวลาที่ได้รับ<input name="at" type="datetime-local" required value="${nowAt()}"></label><div id="be" class="mute"></div>
+      ${l ? '' : `<label>วันเวลาที่ได้รับ<input name="at" type="datetime-local" required value="${nowAt()}"></label><div id="be" class="mute"></div>
       <label>คำสั่งการ / เกษียนที่แทงมา<textarea name="mnote"></textarea></label>`}
-      <div class="two"><label>จะทำวันที่ (ไม่ใส่ก็ได้)<input name="doOn" type="date" value="${esc(v.doOn)}"></label><label>ความเร่งด่วน<select name="urgency">${opts(URGENCY, v.urgency)}</select></label></div>
+      ${l ? `<div class="two"><label>จะทำวันที่ (ไม่ใส่ก็ได้)<input name="doOn" type="date" value="${esc(v.doOn)}"></label><label>ความเร่งด่วน<select name="urgency">${opts(URGENCY, v.urgency)}</select></label></div>` : ''}
       <details${(l && !l.draft) || v.regNo || v.docNo || v.docDate || v.from || v.note || v.approvedOn ? ' open' : ''}><summary>เลขหนังสือ / หมายเหตุ (ใส่ทีหลังได้)</summary>${numFields(v)}${l && (!l.draft || l.approvedOn) ? approved(l) : ''}
       <label>หมายเหตุ<textarea name="note">${esc(v.note)}</textarea></label></details>`,
     d => {
-      const { at, who, mnote, project: pick, projName, ...x } = d;
+      const { at, mnote, project: pick, projName, ...x } = d;
       if (pick === 'new' && !projName) return 'กรุณาใส่ชื่อโครงการใหม่';
       if (pick && pick !== 'new' && !project(pick) && pick !== (id && letter(id)?.projectId)) return 'โครงการนี้ถูกลบจากอีกเครื่องแล้ว กรุณาเลือกใหม่';
       const chosen = () => pick === 'new' ? projects().find(p => p.name === projName)?.id || addProject(projName) : pick; // ชื่อซ้ำใช้โครงการเดิม
@@ -403,9 +403,9 @@
         const l = letter(id); if (!l) return gone();
         Object.assign(l, x, { projectId: chosen() }); commit('บันทึกแล้ว'); return;
       }
-      const moves = [{ id: uid(), kind: 'in', createdAt: new Date().toISOString(), who, at: at.slice(0, 16), note: mnote }], bad = C.checkMoves(moves, nowAt());
+      const moves = [{ id: uid(), kind: 'in', createdAt: new Date().toISOString(), who: soon?.who || '', at: at.slice(0, 16), note: mnote }], bad = C.checkMoves(moves, nowAt());
       if (bad) return bad;
-      const n = { id: uid(), createdAt: new Date().toISOString(), ...x, projectId: chosen(), draft: true, moves }; db.letters.push(n);
+      const n = { id: uid(), createdAt: new Date().toISOString(), doOn: '', urgency: URGENCY[0], ...x, projectId: chosen(), draft: true, moves }; db.letters.push(n);
       if (soon) db.reminders = db.reminders.filter(r => r.id !== soonId);
       tk = 'in'; if (!projId && location.hash !== '#todo') location.hash = '#todo'; // รับแล้วไปอยู่ในงานที่ต้องทำ ถ้าเพิ่มจากหน้าโครงการให้อยู่หน้าเดิม
       commit('รับงานแล้ว');
