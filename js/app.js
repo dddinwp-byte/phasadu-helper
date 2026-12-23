@@ -78,19 +78,20 @@
   // ---------- งานที่ต้องทำ ----------
   // แยกตามว่างานอยู่ที่ใคร: อยู่กับเรา = แท็บงาน, เสนอ/ส่งไปแล้วหรือปิดแล้ว = สารบรรณ งานจึงอยู่ที่ใดที่หนึ่งเสมอ
   // draft = ยังไม่เคยเสนอ/ส่งหรือปิด ตอนทำเสร็จครั้งแรกจะถามเลขหนังสือ (ค่า done จากรุ่นก่อนไม่ใช้แล้ว)
-  // แต่ละงานอยู่หัวข้อเดียว: มีวันที่จะทำ (doOn) ดูจากวัน ถึงวันแล้วเข้าทำวันนี้เอง ไม่มีวันดูจาก slot ('later' อนาคต, 'soon' กำลังจะมา)
+  // แต่ละงานอยู่หัวข้อเดียว: มีวันที่จะทำ (doOn) ดูจากวัน ถึงวันแล้วเข้าทำวันนี้เอง ไม่มีวันดูจาก slot ('later' อนาคต, 'soon' กำลังจะมา, 'basket' ตะกร้างาน)
   // pre = จดไว้ตั้งแต่ยังไม่ได้รับ วันเวลาที่รับลงตอนย้ายออกจากกำลังจะมา ส่วน reminders ที่ coming คืองานกำลังจะมาที่จดจากรุ่นก่อน
   let tk = 'in', from = 'todo';
   const today = () => C.ymd(new Date());
   const filed = () => live('letters').filter(l => last(l).kind !== 'in');
   const logged = () => live('letters').filter(l => !l.draft); // เคยลงสารบรรณแล้ว รวมที่รับกลับมาอยู่กับเรา ใช้กับไฟล์ส่งออก
-  const headOf = l => l.slot === 'soon' ? 'soon' : l.doOn ? (l.doOn <= today() ? 'now' : 'later') : l.slot === 'later' ? 'later' : 'in';
+  const headOf = l => l.slot === 'soon' ? 'soon' : l.doOn ? (l.doOn <= today() ? 'now' : 'later') : ['later', 'basket'].includes(l.slot) ? l.slot : 'in';
   const under = k => live('letters').filter(l => last(l).kind === 'in' && headOf(l) === k);
   const TODO = {
     in: ['งาน', () => under('in'), l => last(l).at],
     now: ['ทำวันนี้', () => under('now'), l => l.doOn],
     later: ['อนาคต', () => under('later'), l => l.doOn || ''],
     soon: ['กำลังจะมา', () => [...under('soon'), ...live('reminders').filter(r => r.coming)], x => x.date || x.doOn || ''],
+    basket: ['ตะกร้างาน', () => under('basket'), l => last(l).at],
   };
   const heads = sel => opts(Object.entries(TODO).map(([k, x]) => [k, x[0]]), sel);
   const tick = (act, id, label, on) => `<label class="tick"><input type="checkbox" data-act="${act}" data-id="${esc(id)}" aria-label="${esc(label)}"${on ? ' checked' : ''}></label>`;
@@ -100,8 +101,8 @@
   function putIn(l, k) {
     days[l.id + headOf(l)] = l.doOn;
     if (l.pre && k !== 'soon') { l.pre = false; l.moves = [{ ...l.moves[0], at: nowAt() }, ...l.moves.slice(1)]; }
-    l.slot = k === 'later' || k === 'soon' ? k : '';
-    l.doOn = k === 'now' ? today() : k === 'in' ? '' : days[l.id + k] || '';
+    l.slot = k === 'in' || k === 'now' ? '' : k;
+    l.doOn = k === 'now' ? today() : k === 'later' || k === 'soon' ? days[l.id + k] || '' : '';
   }
   function moveTo(id, k) {
     let l = letter(id); const r = !l && find('reminders', id);
@@ -117,7 +118,7 @@
   const comingItem = r => `<li><button type="button" class="ev grow" title="แตะเพื่อแก้ไข" data-act="soon-edit" data-id="${esc(r.id)}">${esc(r.title)} <span class="mute">${esc([r.who, r.note].filter(Boolean).join(' · '))}</span></button>${pick(r.id, r.title)}</li>`;
   function vTodo() {
     const d0 = today(), [, list, at] = TODO[tk], all = C.byDay(list(), at), G = [...all.filter(g => g[0]), ...all.filter(g => !g[0])]; // งานที่ยังไม่มีวันอยู่ท้าย
-    const near = d => ({ [d0]: 'วันนี้', [C.addDays(d0, -1)]: 'เมื่อวาน', [C.addDays(d0, 1)]: 'พรุ่งนี้' }[d]), late = d => tk !== 'in' && d < d0;
+    const near = d => ({ [d0]: 'วันนี้', [C.addDays(d0, -1)]: 'เมื่อวาน', [C.addDays(d0, 1)]: 'พรุ่งนี้' }[d]), late = d => (tk === 'now' || tk === 'soon') && d < d0;
     const due = live('reminders').filter(r => !r.coming && !r.doneAt && C.bucket(r, new Date()) !== 'later').sort(C.byDue);
     return `<div class="head"><div><h1 class="sr">งาน</h1><div class="mute">${C.fmtLong(d0)}</div></div>${btn('let-new', '', 'รับงาน/เพิ่มงาน', 'pri')}</div>
       <div class="segs filters" role="group" aria-label="เลือกดูงาน">${Object.entries(TODO).map(([k, x]) => `<button type="button" class="seg" data-act="todo-tab" data-id="${k}" aria-pressed="${tk === k}"><b>${x[1]().length}</b>${x[0]}</button>`).join('')}</div>
@@ -424,7 +425,7 @@
         const l = letter(id); if (!l) return gone();
         Object.assign(l, x, { projectId: chosen() }); commit('บันทึกแล้ว'); return;
       }
-      const pre = to === 'soon', slot = pre || to === 'later' ? to : '', doOn = to === 'now' ? today() : slot && x.doOn;
+      const pre = to === 'soon', slot = to === 'in' || to === 'now' ? '' : to, doOn = to === 'now' ? today() : pre || to === 'later' ? x.doOn : '';
       if (to === 'later' && doOn && doOn <= today()) return 'อนาคตต้องเป็นวันตั้งแต่พรุ่งนี้ไป ถ้าจะทำวันนี้ให้เลือกหัวข้อ "ทำวันนี้"';
       const moves = [{ id: uid(), kind: 'in', createdAt: new Date().toISOString(), who: '', at: pre ? nowAt() : at.slice(0, 16), note: mnote }], bad = C.checkMoves(moves, nowAt());
       if (bad) return bad;

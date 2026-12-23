@@ -74,7 +74,7 @@ dialog[open]{animation:rise .2s ease-out}@keyframes rise{from{opacity:0;transfor
 dialog::backdrop{background:#10141b99}dialog form{display:grid;gap:14px}dialog h1{text-align:center;font-size:1.3rem}
 .end{display:flex;justify-content:flex-end;gap:10px}.end.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.end.pair button{padding-inline:8px;white-space:nowrap}.end.pair #cancel{grid-column:1/-1;grid-row:2;justify-self:center}#err,#ask-text{margin:0}#err:empty{display:none}
 /* ตัวกรอง: รางเดียว ช่องที่เลือกนูนขึ้นมา */
-.segs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:18px;background:var(--well);margin-bottom:14px}
+.segs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:4px;border-radius:18px;background:var(--well);margin-bottom:14px}
 .segs.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .seg{border:0;border-radius:14px;padding:8px 2px;line-height:1.35;background:none;color:var(--mute)}.seg b{display:block;font:400 1.45rem/1.25 var(--font)}
 .seg[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--shade)}
@@ -103,7 +103,7 @@ button.ev{border:0;background:none;padding:3px 10px;margin:0 -8px;min-height:44p
 @media(max-width:860px){main{padding-inline:20px}}
 @media(max-width:640px){
 main{padding:26px 16px 64px}
-.seg{font-size:.92rem}.seg b{font-size:1.3rem}
+.segs{gap:2px}.seg{padding-inline:0;font-size:clamp(.75rem,3.5vw,.92rem)}.seg b{font-size:1.3rem}
 .sheet{grid-template-columns:minmax(0,1fr)}.sheet .stamp{order:-1}
 .sides{display:none}.tl>li:not(:last-child)::before{left:15px}.tl>li{grid-template-columns:32px minmax(0,1fr)}.tl .dot{grid-column:1}
 .tl>li>.ev,.tl>.in>.ev,.tl>.close>.ev{grid-column:2;grid-row:1;text-align:left;justify-self:stretch;padding:3px 8px}
