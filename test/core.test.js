@@ -108,5 +108,7 @@ test('โครงการ: งานชี้ไปโครงการได
   const l = projectId => ({ ...C.empty(), jobs: [{ id: 'p', project: true, name: 'โครงการ', note: '', checklist: [], createdAt: '2026-12-22T00:00:00.000Z' }],
     letters: [{ id: 'a', title: 't', projectId, createdAt: '2026-12-22T00:00:00.000Z', moves: [{ id: 'm', kind: 'in', at: '2026-12-22T09:00' }] }] });
   assert.equal(C.checkBackup(l('p')).letters[0].projectId, 'p'); C.checkBackup(l('')); C.checkBackup(l(undefined));
+  const next = prevId => { const x = l('p'); x.letters[0].prevId = prevId; return x; }; // สร้างเรื่องต่อ
+  assert.equal(C.checkBackup(next('b')).letters[0].prevId, 'b'); assert.throws(() => C.checkBackup(next('"><b>'))); assert.throws(() => C.checkBackup(next(5)));
   assert.throws(() => C.checkBackup(l('"><b>')));
 });
