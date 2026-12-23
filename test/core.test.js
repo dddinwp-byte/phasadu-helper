@@ -110,5 +110,8 @@ test('โครงการ: งานชี้ไปโครงการได
   assert.equal(C.checkBackup(l('p')).letters[0].projectId, 'p'); C.checkBackup(l('')); C.checkBackup(l(undefined));
   const next = prevId => { const x = l('p'); x.letters[0].prevId = prevId; return x; }; // โอนสร้างเรื่องใหม่
   assert.equal(C.checkBackup(next('b')).letters[0].prevId, 'b'); assert.throws(() => C.checkBackup(next('"><b>'))); assert.throws(() => C.checkBackup(next(5)));
+  const slot = (v, pre) => { const x = l('p'); Object.assign(x.letters[0], { slot: v, pre }); return x; }; // หัวข้อที่เลือกไว้
+  for (const v of ['', 'later', 'soon', undefined]) C.checkBackup(slot(v, v === 'soon'));
+  assert.throws(() => C.checkBackup(slot('<b>'))); assert.throws(() => C.checkBackup(slot('soon', 'yes')));
   assert.throws(() => C.checkBackup(l('"><b>')));
 });

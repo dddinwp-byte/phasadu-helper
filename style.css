@@ -56,7 +56,8 @@ input[type=checkbox]{width:22px;height:22px;margin:3px 0 0;accent-color:var(--ac
 .slim .tick{align-self:stretch;place-content:center;width:36px;margin-left:-10px}.slim input[type=checkbox]{width:17px;height:17px;margin:0}
 .slim button.link{min-height:36px;padding:0 0 0 6px;font-size:.85rem;white-space:nowrap}
 .big>li{position:relative;min-height:50px;padding:9px 0;gap:12px}.big a.grow{font-size:1rem;margin:0;padding:0}.big a.grow::after{content:"";position:absolute;inset:0 -14px}.big a:focus-visible{outline:0}.big a:focus-visible::after{outline:2px solid var(--stamp);outline-offset:-3px;border-radius:14px}.big .when{max-width:48%;text-align:right}
-.pick span{display:block;font-size:.8rem;line-height:1.5;padding:1px 11px;border:1px solid var(--line);border-radius:99px;transition:background .2s,color .2s}.pick[aria-pressed=true] span{background:var(--ac);border-color:var(--ac);color:var(--on)}.pick:hover{text-decoration:none!important}
+.pick{position:relative;flex:none;display:grid;align-items:center;min-height:36px;padding-left:6px}.pick span{font-size:.8rem;line-height:1.5;padding:1px 9px 1px 11px;border:1px solid var(--line);border-radius:99px;white-space:nowrap}.pick span::after{content:"";display:inline-block;width:5px;height:5px;margin:0 1px 3px 6px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.pick select{position:absolute;inset:0;height:100%;min-height:0;padding:0;font-size:16px;opacity:0;cursor:pointer}.pick:has(:focus-visible) span{outline:2px solid var(--stamp);outline-offset:1px}
 /* ช่องกรอก */
 label{display:block;font-size:.95rem;color:var(--mute)}
 input:not([type=checkbox]),select,textarea{display:block;width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:44px;min-width:0}
