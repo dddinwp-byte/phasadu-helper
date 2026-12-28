@@ -7,6 +7,6 @@
 - `dishes.js` เป็นสูตรตั้งต้นที่กะน้ำหนักเอง ไม่ใช่ค่าแล็บ
 - เปิดนอก claude.ai ใช้จดเองได้ เก็บเฉพาะในเบราว์เซอร์ ไม่เก็บรูป และอ่านรูปไม่ได้
 
-ที่มา: USDA SR28 (จากแพ็กเกจ npm `fda-nutrient-database`) และ Thai Food Composition Tables 2015, INMU มหาวิทยาลัยมหิดล (สำเนา `BaoWio/Thai_Nutrition_Dataset` บน Hugging Face, CC BY-SA 4.0) สำเนาไทยมีแถวที่ผิด จึงเลือกทีละรายการและตรวจกับสูตร 4/4/9 ใน `tools/build-foods.py`
+ที่มา: USDA SR28 (จากแพ็กเกจ npm `fda-nutrient-database`), USDA FNDDS 2021-2023 (fdc.nal.usda.gov เฉพาะจานสำเร็จบางรายการ) และ Thai Food Composition Tables 2015, INMU มหาวิทยาลัยมหิดล (สำเนา `BaoWio/Thai_Nutrition_Dataset` บน Hugging Face, CC BY-SA 4.0) สำเนาไทยมีแถวที่ผิด จึงเลือกทีละรายการและตรวจกับสูตร 4/4/9 ใน `tools/build-foods.py`
 
 ทดสอบ: `node --test` ที่โฟลเดอร์หลัก

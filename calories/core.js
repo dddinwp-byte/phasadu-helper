@@ -11,8 +11,10 @@
   const eaten = i => Math.max(0, n0(i.g) - n0(i.left));
   const part = (i, g) => Object.fromEntries(MAC.map(m => [m, n0(i.per && i.per[m]) * g / 100]));
   const nut = i => part(i, eaten(i));
-  const solid = i => i.w === 'scale' && i.src !== 'ai';
-  const spread = i => (i.w === 'scale' ? 0 : i.w === 'photo' ? clamp(Number(i.err) || .3, .1, .8) : .2) + (i.src === 'ai' ? .2 : 0);
+  // จานรวมจากตารางเป็นสูตรของคนอื่น ถึงชั่งแล้วแคลก็ยังต่างจากจานจริงได้
+  const generic = i => i.cat === 'x' && (i.src === 'lab' || i.src === 'std');
+  const solid = i => i.w === 'scale' && i.src !== 'ai' && !generic(i);
+  const spread = i => (i.w === 'scale' ? 0 : i.w === 'photo' ? clamp(Number(i.err) || .3, .1, .8) : .2) + (i.src === 'ai' ? .2 : generic(i) ? .15 : 0);
 
   function sum(items) {
     const t = { k: 0, p: 0, c: 0, f: 0, lo: 0, hi: 0, solid: 0, wasted: 0, g: 0, served: 0 };

@@ -1,9 +1,9 @@
 """สร้าง ../foods.js จาก USDA SR28 (ABBREV.txt) และ Thai FCT 2015 ของ INMU (csv)
-ใช้: python3 -I build-foods.py ABBREV.txt nutrition_dataset.csv ../foods.js
+ใช้: python3 -I build-foods.py ABBREV.txt nutrition_dataset.csv ../foods.js surveyDownload.json
 ค่าทุกตัวต่อ 100 กรัมของส่วนที่กินได้ เลือกทีละรายการ ไม่ดึงทั้งก้อน เพราะสำเนาข้อมูลไทยมีบางแถวผิด"""
 import csv, json, sys
 
-# รหัสต้นทาง | ชื่อไทย | หมวด | หน่วยบริโภคที่ใช้บ่อย (ชื่อ=กรัม) ; u=USDA  t=INMU
+# รหัสต้นทาง | ชื่อไทย | หมวด | หน่วยบริโภคที่ใช้บ่อย (ชื่อ=กรัม) ; u=USDA SR28  t=INMU  n=USDA FNDDS
 # หมวด: r ข้าวแป้ง, m เนื้อไข่ถั่ว, v ผัก, f ผลไม้, o ไขมันเครื่องปรุง, d เครื่องดื่มนม, s ขนม, x จานสำเร็จ
 PICK = """
 u20045|ข้าวสวย|r|ทัพพี=60
@@ -150,6 +150,17 @@ tS34|แฮมเบอร์เกอร์ไก่|x|
 tS35|แฮมเบอร์เกอร์เนื้อ|x|
 tS25|พิซซ่าซูเปอร์สุพรีม|x|
 tS6|แซนด์วิชไก่|x|
+n58137240|ผัดไทยทะเล|x|
+n58137230|ผัดไทยไก่|x|
+n28310330|เฝอใส่เนื้อ|x|
+n58157330|โจ๊กใส่ไข่|x|
+n58157300|โจ๊กใส่หมู/ไก่|x|
+n58111110|เกี๊ยวทอด|x|
+n58112510|เกี๊ยวนึ่ง/ขนมจีบ|x|
+n58110130|ปอเปี๊ยะทอดไส้หมู/เนื้อ|x|
+n58408010|เกี๊ยวน้ำ|x|
+n56116990|วุ้นเส้นสุก|r|
+n92306910|ชานมไข่มุก|d|
 """
 
 def num(s):
@@ -171,10 +182,15 @@ for x in csv.DictReader(open(sys.argv[2], encoding='utf-8-sig')):
     if e is None or c is None or c < -1 or p + f + c > 101: continue
     thai[k[0]] = (k[1], e, p, max(c, 0), f, fb)
 
+fndds = {}
+for f in json.load(open(sys.argv[4], encoding='utf-8'))['SurveyFoods']:
+    v = {x['nutrient']['number']: x.get('amount') or 0 for x in f['foodNutrients']}
+    fndds[str(f['foodCode'])] = (f['description'], v.get('208', 0), v.get('203', 0), v.get('205', 0), v.get('204', 0), v.get('291', 0))
+
 out, bad = [], []
 for line in PICK.strip().split('\n'):
     code, name, cat, por = line.split('|')
-    src = (usda if code[0] == 'u' else thai).get(code[1:])
+    src = {'u': usda, 't': thai, 'n': fndds}[code[0]].get(code[1:])
     if not src: bad.append(code + ' ไม่ผ่าน/ไม่มี'); continue
     ref, e, p, c, f, fb = src
     calc = 4*p + 4*c + 9*f - 2*fb
@@ -188,4 +204,5 @@ rows = ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r
 open(sys.argv[3], 'w', encoding='utf-8').write(
     '// สร้างโดย tools/build-foods.py ห้ามแก้มือ  [รหัส, ชื่อ, หมวด, kcal, โปรตีน, คาร์บ, ไขมัน, ชื่อในต้นทาง, หน่วย] ต่อ 100 กรัม\n'
     '// u… = USDA SR28 (สาธารณสมบัติ)  t… = Thai Food Composition Tables 2015, INMU มหิดล ผ่าน BaoWio/Thai_Nutrition_Dataset (CC BY-SA 4.0)\n'
+    '// n… = USDA FNDDS 2021-2023 (สาธารณสมบัติ) คำนวณจากสูตรมาตรฐานที่ใช้ในสหรัฐฯ ไม่ใช่ผลแล็บของจานนั้น\n'
     '(function (r) { const F = [\n' + rows + '\n];\nif (typeof module !== "undefined" && module.exports) module.exports = F; else r.FOODS = F; })(this);\n')

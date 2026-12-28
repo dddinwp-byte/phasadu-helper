@@ -55,3 +55,8 @@ test('คำตอบ Claude: ใช้ค่าแล็บเมื่อร�
 });
 test('CSV กันสูตร', () => assert.match(C.csv([{ date: '2026-01-01', time: '08:00', slot: 'เช้า', items: [item('u20045', 1, 0, 'scale', { name: '=1+1' })] }]), /"'=1\+1"/));
 test('เลื่อนวันข้ามปี', () => assert.equal(C.shift('2026-12-31', 1), '2027-01-01'));
+test('จานรวมที่ชั่งแล้วยังแสดงเป็นช่วง', () => {
+  const f = F.find(x => x[0] === 'n58137240'); assert.ok(f);
+  const t = C.sum([{ name: f[1], cat: f[2], src: 'std', per: { k: f[3], p: f[4], c: f[5], f: f[6] }, g: 300, left: 0, w: 'scale' }]);
+  assert.equal(t.solid, 0); assert.ok(t.hi > t.k);
+});

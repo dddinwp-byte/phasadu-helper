@@ -4,12 +4,12 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const F = C.fmt, n0 = C.n0, uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const CAT = { r: ['ข้าว แป้ง', '#ffe08a'], m: ['เนื้อ ไข่ ถั่ว', '#e8866a'], v: ['ผัก', '#8cc67a'], f: ['ผลไม้', '#ffab4a'], o: ['น้ำมัน เครื่องปรุง', '#d9c05a'], d: ['เครื่องดื่ม นม', '#9db8f2'], s: ['ขนม', '#f2a7bd'], x: ['จานรวม', '#cdbb9c'] };
-  const SRC = { lab: 'ค่าแล็บ', label: 'ฉลาก', recipe: 'สูตรของฉัน', mine: 'กรอกเอง', ai: 'Claude กะค่าแคล' };
+  const SRC = { lab: 'ค่าแล็บ', std: 'สูตรมาตรฐาน USDA', label: 'ฉลาก', recipe: 'สูตรของฉัน', mine: 'กรอกเอง', ai: 'Claude กะค่าแคล' };
   const DEF = { goal: { k: 1800, p: 90, c: 220, f: 60 }, slots: ['เช้า', 'กลางวัน', 'เย็น', 'ของว่าง'], plates: [], track: [], me: { sex: 'f', act: '1.375', diff: '0' } };
   const S = { tab: 'today', date: C.day(), meals: [], foods: [], days: {}, set: DEF, draft: null, form: null, range: 7, ready: false, from: C.shift(C.day(), -60), pick: null };
   const blobs = {}; let store = null, sample = null, assets = null, saver = null, busy = null, toastT = 0;
 
-  const LAB = window.FOODS.map(f => ({ id: f[0], name: f[1], cat: f[2], per: { k: f[3], p: f[4], c: f[5], f: f[6] }, ref: f[7], por: f[8], src: 'lab' }));
+  const LAB = window.FOODS.map(f => ({ id: f[0], name: f[1], cat: f[2], per: { k: f[3], p: f[4], c: f[5], f: f[6] }, ref: f[7], por: f[8], src: f[0][0] === 'n' ? 'std' : 'lab' }));
   const foods = () => { const over = new Set(S.foods.map(f => f.over)); return [...S.foods.map(f => ({ ...f, mine: 1 })), ...LAB.filter(f => !over.has(f.id))]; };
   const food = id => foods().find(f => f.id === id) || LAB.find(f => f.id === id);
   const itemOf = (f, g, w = 'guess') => ({ id: f.id, name: f.name, cat: f.cat, per: f.per, src: f.src, g, left: 0, w });
@@ -183,7 +183,7 @@
     const words = p.q.toLowerCase().split(/\s+/).filter(Boolean), ds = p.swap == null && p.at === 'draft' && (!p.cat || p.cat === 'x') ? window.DISHES.filter(d => words.every(w => d[0].toLowerCase().includes(w))) : [];
     const recent = !p.q && !p.cat ? [...new Map(S.meals.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).flatMap(m => m.items).filter(i => i.id && food(i.id)).map(i => [i.id, food(i.id)])).values()].slice(0, 6) : [];
     $('#cats').innerHTML = [['', 'ทั้งหมด'], ...Object.entries(CAT).map(([k, v]) => [k, v[0]])].map(([k, n]) => `<button data-a="cat" data-v="${k}" class="${p.cat === k ? 'on' : ''}">${n}</button>`).join('');
-    const row = f => `<button class="food" data-a="use" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${esc(f.mine ? SRC[f.src] : 'ค่าแล็บ ' + (f.id[0] === 't' ? 'มหิดล' : 'USDA'))}</small></span><span class="num">${F(f.per.k)}<small>kcal/100 ก.</small></span></button>`;
+    const row = f => `<button class="food" data-a="use" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${esc(f.mine || f.src === 'std' ? SRC[f.src] : 'ค่าแล็บ ' + (f.id[0] === 't' ? 'มหิดล' : 'USDA'))}</small></span><span class="num">${F(f.per.k)}<small>kcal/100 ก.</small></span></button>`;
     $('#hits').innerHTML = (recent.length ? `<h3 style="margin:12px 0 6px">กินล่าสุด</h3>${recent.map(row).join('')}` : '') +
       (ds.length ? `<h3 style="margin:18px 0 2px">จานสำเร็จ</h3><p class="dim" style="margin-bottom:6px">สูตรตั้งต้นแบบกะ ใส่ให้ทีละส่วนประกอบแล้วปรับกรัมได้</p>${ds.map(d => `<button class="food" data-a="dish" data-v="${window.DISHES.indexOf(d)}"><span>${esc(d[0])}</span><span class="num">~${F(C.sum(Object.entries(d[1]).map(([i, g]) => itemOf(food(i), g))).k)}<small>kcal/จาน</small></span></button>`).join('')}` : '') +
       `<h3 style="margin:18px 0 6px">อาหารทั้งหมด</h3>${list.map(row).join('') || '<p class="dim">ไม่พบ ลองคำอื่น หรือสร้างเอง</p>'}<button style="margin-top:14px" data-a="newfood">สร้างอาหารใหม่${p.q ? ` “${esc(p.q)}”` : ''}</button>`;
@@ -208,7 +208,7 @@
     openForm({ id: f.mine ? f.id : uid('c'), over: f.mine ? f.over || '' : f.id, name: f.name, cat: f.cat, mode: 'per', ...Object.fromEntries(C.MAC.map(m => [m, String(+f.per[m].toFixed(1))])), wasLabel: f.src === 'label', porN: f.por && f.por[0] ? f.por[0][0] : '', porG: f.por && f.por[0] ? f.por[0][1] : '' }, back);
   }
   function myFoods() {
-    const l = C.search(foods(), S.fq || ''), row = f => `<button class="food" data-a="editfood" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${esc(f.mine ? SRC[f.src] : 'ค่าแล็บ ' + f.ref)}</small></span><span class="num">${F(f.per.k)}<small>kcal/100 ก.</small></span></button>`;
+    const l = C.search(foods(), S.fq || ''), row = f => `<button class="food" data-a="editfood" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${esc(f.mine ? SRC[f.src] : SRC[f.src] + ' ' + f.ref)}</small></span><span class="num">${F(f.per.k)}<small>kcal/100 ก.</small></span></button>`;
     const mine = l.filter(f => f.mine), lab = l.filter(f => !f.mine);
     return `<div class="wrap stackv" style="max-width:760px"><h1>อาหารของฉัน</h1><div class="row"><button class="go" data-a="mk" data-v="label">จากฉลาก</button><button data-a="mk" data-v="recipe">จากสูตรที่ทำเอง</button><button data-a="mk" data-v="per">กรอกต่อ 100 ก.</button></div>
       <input id="fq" type="search" placeholder="ค้นหา" value="${esc(S.fq || '')}"><div id="fl">${mine.length ? mine.map(row).join('') : '<p class="dim">ยังไม่มีอาหารที่สร้างเอง ฉลากและสูตรที่ชั่งวัตถุดิบเองให้ค่าแม่นที่สุด</p>'}
@@ -272,7 +272,7 @@
       <div class="row sp"><h2>ช่องบันทึกเพิ่มเอง</h2><button data-a="addtrack">เพิ่ม</button></div><p class="dim">เช่น น้ำหนักตัว น้ำดื่ม จำนวนก้าว จะขึ้นให้กรอกในหน้าวันนี้</p>
       ${s.track.map((p, x) => `<div class="grid">${i(`track.${x}.name`, 'ชื่อ', p.name, 'text')}${i(`track.${x}.unit`, 'หน่วย', p.unit, 'text')}<button data-a="rmset" data-v="track" data-g="${x}" style="align-self:end">ลบ</button></div>`).join('')}
       <button class="go" data-a="saveset">บันทึกการตั้งค่า</button>
-      <details><summary>ที่มาของข้อมูล</summary><p class="dim">ค่าต่อ 100 กรัมของส่วนที่กินได้ จาก USDA National Nutrient Database SR28 และ Thai Food Composition Tables 2015 สถาบันโภชนาการ มหาวิทยาลัยมหิดล (สำเนาโดย BaoWio, CC BY-SA 4.0 คัดและตั้งชื่อใหม่) รายการไทยที่ต้นทางไม่ได้ให้แคลหรือคาร์บ แอปคำนวณจากสารอาหารตัวอื่น</p></details></div>`;
+      <details><summary>ที่มาของข้อมูล</summary><p class="dim">ค่าต่อ 100 กรัมของส่วนที่กินได้ จาก USDA National Nutrient Database SR28, USDA FNDDS 2021-2023 (จานที่คำนวณจากสูตรมาตรฐานในสหรัฐฯ) และ Thai Food Composition Tables 2015 สถาบันโภชนาการ มหาวิทยาลัยมหิดล (สำเนาโดย BaoWio, CC BY-SA 4.0 คัดและตั้งชื่อใหม่) รายการไทยที่ต้นทางไม่ได้ให้แคลหรือคาร์บ แอปคำนวณจากสารอาหารตัวอื่น</p></details></div>`;
   }
 
   // ---------- วาดหน้าและรับการกด ----------
