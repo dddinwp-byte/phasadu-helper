@@ -47,11 +47,24 @@ test('อธิบายมากน้อย', () => {
   const e = C.explain([item('u20045', 1000, 0), item('u05064', 100, 40)], { k: 1000, p: 100, c: 100 }).map(x => x.t).join('\n');
   assert.match(e, /เกินเป้า/); assert.match(e, /คาร์บมาก.*ข้าวสวย/); assert.match(e, /โปรตีนน้อย/); assert.match(e, /เหลือไม่ได้กิน/);
 });
-test('คำตอบ Claude: ใช้ค่าแล็บเมื่อรู้จัก ตัดค่าที่เกินจริง และไม่พังกับข้อมูลเพี้ยน', () => {
-  const r = C.fromAI({ items: [{ id: 'u20045', name: 'x', g: 200, lo: 150, hi: 230, left: 999, per100: { kcal: 9999 } }, { id: 'zz', name: 'ซุป', cat: '<b>', g: 100, per100: { kcal: 5000, p: 'x' } }, null, { g: -5 }] }, [food('u20045')]);
+test('คำตอบ Claude: จัดเป็นเมนู ใช้ค่าแล็บเมื่อรู้จัก ตัดค่าที่เกินจริง และไม่พังกับข้อมูลเพี้ยน', () => {
+  const a = { menus: [{ name: 'ข้าวแกง', items: [{ id: 'u20045', name: 'x', g: 200, lo: 150, hi: 230, left: 999, per100: { kcal: 9999 } }, { id: 'zz', name: 'ซุป', cat: '<b>', g: 100, per100: { kcal: 5000, p: 'x' } }, null, { g: -5 }] }, null] };
+  const r = C.fromAI(a, [food('u20045')]);
   assert.equal(r.items.length, 2); assert.equal(r.items[0].per.k, 130); assert.equal(r.items[0].left, 200); assert.equal(r.items[0].err, .25);
   assert.equal(r.items[1].src, 'ai'); assert.equal(r.items[1].per.k, 905); assert.equal(r.items[1].cat, 'x');
+  assert.deepEqual(C.menus(r.items).map(m => [m.name, m.at]), [['ข้าวแกง', [0, 1]]]);
   assert.deepEqual(C.fromAI(null, []).items, []);
+  assert.equal(C.sum(C.fromAI({ ...a, same: true }, [food('u20045')]).items).k, 0);
+});
+test('หลังกินเหมือนเดิม = ไม่ได้กิน 0 kcal และผลไม่ครบต้องไม่ถูกนับว่ากินหมด', () => {
+  const l = [item('u20045', 200, 0, 'photo'), item('u05064', 100)], run = a => { const v = C.leftFromAI(a, l); return v && l.map((i, n) => { const c = { ...i }; C.setLeft(c, v[n]); return c; }); };
+  assert.equal(C.sum(run({ same: true })).k, 0);
+  assert.equal(C.sum(run({ left: [{ n: 0, pct: 100 }, { n: 1, pct: 100 }] })).k, 0);
+  assert.equal(Math.round(C.sum(run({ left: [{ n: 0, pct: 50 }, { n: 1, pct: 0 }] })).k), 295);
+  assert.equal(C.leftFromAI({ left: [{ n: 0, pct: 50 }] }, l), null); assert.equal(C.leftFromAI({ left: [{ n: 0, pct: null }, { n: 1, pct: 0 }] }, l), null); assert.equal(C.leftFromAI(null, l), null);
+});
+test('มื้อที่มีแค่รูปก่อนกินยังไม่นับ', () => {
+  assert.ok(C.pending({ before: 'a' })); assert.ok(!C.pending({ before: 'a', done: true })); assert.ok(!C.pending({ before: 'a', after: 'b' })); assert.ok(!C.pending({ before: '' }));
 });
 test('CSV กันสูตร', () => assert.match(C.csv([{ date: '2026-01-01', time: '08:00', slot: 'เช้า', items: [item('u20045', 1, 0, 'scale', { name: '=1+1' })] }]), /"'=1\+1"/));
 test('เลื่อนวันข้ามปี', () => assert.equal(C.shift('2026-12-31', 1), '2027-01-01'));

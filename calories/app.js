@@ -13,6 +13,7 @@
   const foods = () => { const over = new Set(S.foods.map(f => f.over)); return [...S.foods.map(f => ({ ...f, mine: 1 })), ...LAB.filter(f => !over.has(f.id))]; };
   const food = id => foods().find(f => f.id === id) || LAB.find(f => f.id === id);
   const itemOf = (f, g, w = 'guess') => ({ id: f.id, name: f.name, cat: f.cat, per: f.per, src: f.src, g, left: 0, w });
+  const eatenOf = ms => ms.filter(m => !C.pending(m)).flatMap(m => m.items);
   const ofDay = d => S.meals.filter(m => m.date === d).sort((a, b) => (a.time < b.time ? -1 : 1));
   const src = id => /^[\w-]+$/.test(id || '') ? '/_blob/' + id : '';
   const thDay = d => { const [y, m, x] = d.split('-').map(Number); return new Date(y, m - 1, x).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' }); };
@@ -42,7 +43,7 @@
   const sure = t => t.k ? `ชั่งจริง ${F(t.solid / t.k * 100)}%` + (t.hi - t.lo > 5 ? ` ช่วงที่น่าจะเป็น ${F(t.lo)} ถึง ${F(t.hi)} kcal` : '') : '';
   const trio = (t, g) => `<div class="trio">${[['p', 'โปรตีน'], ['c', 'คาร์บ'], ['f', 'ไขมัน']].map(([m, n]) => { const G = n0(g[m]), x = G ? t[m] / G : 0; return `<div><span class="dim">${n}</span><span class="num"><b>${F(t[m])}</b>${G ? `<span class="dim"> / ${F(G)}</span>` : ''}</span>${G ? `<div class="bar"><i class="${x > 1.1 ? 'x' : ''}" style="width:${Math.min(100, x * 100)}%"></i></div>` : ''}</div>`; }).join('')}</div>`;
   function today() {
-    const ms = ofDay(S.date), items = ms.flatMap(m => m.items), t = C.sum(items), g = S.set.goal, isNow = S.date === C.day();
+    const ms = ofDay(S.date), items = eatenOf(ms), t = C.sum(items), g = S.set.goal, isNow = S.date === C.day();
     const talk = C.explain(items, g, { open: isNow }), brief = talk.filter(x => x.s === 'over' || x.s === 'under').slice(0, 2);
     return `<div class="wrap one"><div class="date"><button class="bare" data-a="day" data-v="-1" aria-label="วันก่อนหน้า">‹</button><h1>${isNow ? 'วันนี้' : esc(thDay(S.date))}</h1><button class="bare" data-a="day" data-v="1" aria-label="วันถัดไป" ${isNow ? 'disabled' : ''}>›</button></div>
       ${plate(t, n0(g.k))}${trio(t, g)}
@@ -56,11 +57,11 @@
     </div>`;
   }
   function mealRow(m) {
-    const t = C.sum(m.items), wait = m.before && !m.after && !m.done;
-    const u = src(m.after || m.before);
-    return `<button class="meal" data-a="open" data-v="${esc(m.id)}">${u ? `<img src="${u}" alt="" loading="lazy">` : ''}
-      <span><b>${esc(m.slot)}</b> <span class="dim">${esc(m.time)}</span><span class="dim cut">${esc(m.items.map(i => i.name).join(', ') || 'ยังไม่มีรายการ')}</span>${wait ? '<span class="wait">ถ่ายรูปหลังกิน</span>' : ''}</span>
-      <b>${kc(t.k)}</b></button>`;
+    const t = C.sum(m.items), wait = C.pending(m), u = src(m.after || m.before), skip = !wait && !t.k && t.served > 0;
+    return `<div><button class="meal" data-a="open" data-v="${esc(m.id)}">${u ? `<img src="${u}" alt="" loading="lazy">` : ''}
+      <span><b class="cut">${esc(C.menus(m.items).map(x => x.name).join(', ') || 'ยังไม่มีรายการ')}</b><span class="dim">${esc(m.slot)} ${esc(m.time)}</span></span>
+      ${wait ? '<span class="dim side">ยังไม่นับ</span>' : skip ? '<span class="dim side">ไม่ได้กิน</span>' : `<b>${kc(t.k)}</b>`}</button>
+      ${wait ? `<div class="row after"><button data-a="afterpic" data-v="${esc(m.id)}">ถ่ายหลังกิน</button><button data-a="ateall" data-v="${esc(m.id)}">กินหมดแล้ว</button></div>` : ''}</div>`;
   }
 
   // ---------- แก้มื้อ ----------
@@ -76,17 +77,26 @@
       <div class="shots">${shot('before', 'ก่อนกิน')}${shot('after', 'หลังกิน')}</div>
       ${pics ? '' : '<p class="dim mid">วางช้อนไว้ข้างจาน แล้วถ่ายมุมเฉียง จะกะน้ำหนักได้ดีขึ้น</p>'}
       ${ai ? `<input id="d-text" data-k="draft.text" value="${esc(d.text)}" placeholder="บอกเพิ่ม เช่น หวานน้อย น้ำมันน้อย" aria-label="บอก Claude เพิ่ม">
-      <button class="${d.items.length && !blobs.after ? '' : 'go '}wide" id="ask" data-a="${busy ? 'stop' : 'ask'}">${busy ? 'หยุด (กำลังดูอาหาร…)' : blobs.after && d.items.length ? 'ให้ Claude ดูว่าเหลือเท่าไร' : d.items.length ? 'ให้ Claude ดูใหม่' : 'ให้ Claude ดูว่ามีอะไรบ้าง'}</button>` : ''}
+      <button class="${d.items.length && !d.unread ? '' : 'go '}wide" id="ask" data-a="${busy ? 'stop' : 'ask'}">${busy ? 'หยุด (กำลังดูอาหาร…)' : compare() ? 'ให้ Claude เทียบก่อนและหลังกิน' : d.items.length ? 'ให้ Claude ดูใหม่' : 'ให้ Claude ดูว่ามีอะไรบ้าง'}</button>` : ''}
       ${d.note ? `<details><summary>Claude มีจุดที่ไม่แน่ใจ</summary><p class="dim">${esc(d.note)}</p></details>` : ''}
-      <div class="list">${d.items.map((i, x) => itemRow(i, x, 'draft')).join('')}<button class="plus" data-a="add">+ เพิ่มอาหาร</button></div>
-      <details><summary>${esc(when)}</summary><div class="grid"><label>มื้อ<select id="d-slot" data-k="draft.slot">${[...new Set([...S.set.slots, d.slot])].map(s => `<option ${s === d.slot ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label><label>วันที่<input id="d-date" type="date" data-k="draft.date" value="${esc(d.date)}" max="${C.day()}"></label><label>เวลา<input id="d-time" type="time" data-k="draft.time" value="${esc(d.time)}"></label></div>
-      ${d.items.length ? '<button class="link" data-a="torecipe">เก็บจานนี้เป็นเมนูของฉัน</button>' : ''}</details>
+      <div class="list">${C.menus(d.items).map(menuRow).join('')}<button class="plus" data-a="add">+ เพิ่มเมนู</button></div>
+      <details><summary>${esc(when)}</summary><div class="grid"><label>มื้อ<select id="d-slot" data-k="draft.slot">${[...new Set([...S.set.slots, d.slot])].map(s => `<option ${s === d.slot ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label><label>วันที่<input id="d-date" type="date" data-k="draft.date" value="${esc(d.date)}" max="${C.day()}"></label><label>เวลา<input id="d-time" type="time" data-k="draft.time" value="${esc(d.time)}"></label></div></details>
       <div class="tot"><span><b class="num" data-o="k"></b><span class="dim num" data-o="rng"></span></span><button class="go" data-a="save" ${busy === 'save' ? 'disabled' : ''}>บันทึก</button></div></div>`;
   }
-  function itemRow(i, x, at) {
+  // มีภาพหลังกินและมีรายการแล้ว = เหลือแค่เทียบว่ากินไปเท่าไร
+  const compare = () => (blobs.after || S.draft.after) && S.draft.items.length && !S.draft.split;
+  function menuRow(m) {
+    const on = S.openMenu === m.key, t = C.sum(m.items), pc = t.served ? (t.served - t.g) / t.served : 0, now = pc > .995 ? 1 : pc < .005 ? 0 : Math.abs(pc - .5) < .01 ? .5 : -1, k = esc(m.key);
+    const bits = m.items.length > 1 || m.items[0].name !== m.name;
+    return `<div class="menu ${on ? 'on' : ''}"><button class="head" data-a="menu" data-v="${k}" aria-expanded="${on}"><span><b>${esc(m.name)}</b></span><span class="dim num" data-o="mg${k}"></span><b class="num" data-o="mk${k}"></b></button>
+      ${on ? `<div class="body"><div class="seg">${[[1, 'ไม่ได้กิน'], [.5, 'กินครึ่ง'], [0, 'กินหมด']].map(([v, n]) => `<button data-a="frac" data-v="${k}" data-g="${v}" class="${now === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+      ${bits ? `<div class="parts">${m.at.map((x, j) => itemRow(m.items[j], x, 'draft')).join('')}</div>` : itemRow(m.items[0], m.at[0], 'draft', true)}
+      <div class="row sp"><button class="link" data-a="part" data-v="${k}">+ ส่วนผสม</button>${bits ? `<button class="link" data-a="torecipe" data-v="${k}">เก็บเป็นเมนูของฉัน</button><button class="link over" data-a="rmmenu" data-v="${k}">ลบเมนู</button>` : ''}</div></div>` : ''}</div>`;
+  }
+  function itemRow(i, x, at, bare) {
     const f = food(i.id), por = (f && f.por) || [], k = `${at}.items.${x}`, id = `${at}-${x}`;
-    const on = S.openItem === x;
-    return `<div class="item ${on ? 'on' : ''}"><button class="head" data-a="toggle" data-v="${x}" aria-expanded="${on}"><span>${esc(i.name)}${i.src === 'ai' ? '<span class="dim over"> ค่าแคลเป็นการกะ</span>' : ''}</span><span class="dim num" data-o="g${x}"></span><b class="num" data-o="i${x}"></b></button>
+    const on = bare || S.openItem === x;
+    return `<div class="item ${on ? 'on' : ''}">${bare ? '' : `<button class="head" data-a="toggle" data-v="${x}" aria-expanded="${on}"><span>${esc(i.name)}${i.src === 'ai' ? '<span class="dim over"> ค่าแคลเป็นการกะ</span>' : ''}</span><span class="dim num" data-o="g${x}"></span><b class="num" data-o="i${x}"></b></button>`}
       ${on ? `<div class="body"><div class="g"><label>${at === 'draft' ? 'ก่อนกิน (ก.)' : 'น้ำหนัก (ก.)'}<input id="${id}-g" inputmode="decimal" data-k="${k}.g" value="${esc(i.g || '')}"></label>${at === 'draft' ? `<label>เหลือ (ก.)<input id="${id}-l" inputmode="decimal" data-k="${k}.left" value="${esc(i.left || '')}" placeholder="0"></label>` : ''}</div>
       <label class="tick"><input type="checkbox" id="${id}-w" data-scale="${k}" ${i.w === 'scale' ? 'checked' : ''}> ชั่งจากตาชั่งจริง</label>
       ${por.length || S.set.plates.some(p => n0(p.g)) ? `<div class="chips">${por.map(([n, g]) => `<button data-a="por" data-v="${k}" data-g="${n0(g)}">+1 ${esc(n)}</button>`).join('')}${S.set.plates.filter(p => n0(p.g)).map(p => `<button data-a="tare" data-v="${k}" data-g="${n0(p.g)}">หัก${esc(p.name)}</button>`).join('')}</div>` : ''}
@@ -97,20 +107,25 @@
     const list = S.tab === 'edit' ? S.draft.items : S.form ? S.form.items : null, o = (k, v) => { const e = app.querySelector(`[data-o="${k}"]`); if (e) e.textContent = v; };
     if (!list) return;
     list.forEach((i, x) => { o('i' + x, F(C.nut(i).k)); o('g' + x, i.g ? F(C.eaten(i)) + ' ก.' : 'ใส่กรัม'); });
-    if (S.tab === 'edit') { const t = C.sum(list); o('k', F(t.k) + ' kcal'); o('rng', t.hi - t.lo > 5 ? `ราว ${F(t.lo)} ถึง ${F(t.hi)}` : ''); return; }
+    if (S.tab === 'edit') { const t = C.sum(list); for (const m of C.menus(list)) { const u = C.sum(m.items); o('mk' + m.key, F(u.k)); o('mg' + m.key, !u.g && u.served ? 'ไม่ได้กิน' : u.wasted ? `กิน ${F(u.g / u.served * 100)}%` : ''); } o('k', F(t.k) + ' kcal'); o('rng', t.hi - t.lo > 5 ? `ราว ${F(t.lo)} ถึง ${F(t.hi)}` : ''); return; }
     const per = formPer(S.form); o('per', per && per.k ? `${F(per.k)} kcal ต่อ 100 ก. · โปรตีน ${F(per.p, 1)} · คาร์บ ${F(per.c, 1)} · ไขมัน ${F(per.f, 1)}` : 'กรอกให้ครบเพื่อดูค่าต่อ 100 ก.'); o('warn', per ? C.check(per) : '');
   }
 
   // ---------- รูปและ Claude ----------
-  async function shrink(file) {
-    const url = URL.createObjectURL(file);
+  async function shrink(from) {
+    const url = typeof from === 'string' ? from : URL.createObjectURL(from);
     try {
       const im = new Image(); im.src = url; await im.decode();
       const s = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
       c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
       return await new Promise((r, j) => c.toBlob(b => b ? r(b) : j(new Error('blob')), 'image/jpeg', .85));
-    } finally { URL.revokeObjectURL(url); }
+    } finally { if (url !== from) URL.revokeObjectURL(url); }
+  }
+  // รูปใบเดียวกันเป๊ะ ไม่ต้องถาม Claude ก็รู้ว่าไม่ได้กิน
+  async function sameImage(a, b) {
+    const px = async x => { const im = await createImageBitmap(x), c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 48, 48); return g.getImageData(0, 0, 48, 48).data; };
+    try { const [p, q] = await Promise.all([px(a), px(b)]); let d = 0; for (let i = 0; i < p.length; i++) d += Math.abs(p[i] - q[i]); return d / p.length < .8; } catch (e) { return false; }
   }
   let pickFor = null;
   function choose(k) { pickFor = k; $('#pick').value = ''; $('#pick').click(); }
@@ -120,12 +135,13 @@
     if (k === 'label') return readLabel(b);
     if (!S.draft) return;
     if (blobs[k]) URL.revokeObjectURL(blobs[k].url);
-    blobs[k] = { b, url: URL.createObjectURL(b) }; touch(); render();
+    blobs[k] = { b, url: URL.createObjectURL(b) }; if (k === 'after') S.draft.unread = true; else S.draft.split = true;
+    touch(); render(); if (compare() && sample && !busy) ask();
   };
   // รูปที่บันทึกไว้แล้วต้องอ่านกลับมาเป็นไฟล์ก่อนส่งให้ Claude
   async function blobOf(k) {
     if (blobs[k]) return blobs[k].b; const u = src(S.draft[k]); if (!u) return null;
-    try { const r = await fetch(u); if (!r.ok) throw 0; return await shrink(await r.blob()); } catch (e) { return null; }
+    try { return await shrink(u); } catch (e) { return null; }
   }
   const ERR = { not_granted: 'ยังไม่ได้อนุญาตให้หน้านี้ใช้ Claude', sampling_disabled: 'บัญชีนี้ใช้ Claude ในหน้านี้ไม่ได้', rate_limited: 'ใช้ Claude ถี่หรือครบโควตาแล้ว ลองใหม่ภายหลัง หรือจดเองได้เลย', image_rejected: 'Claude เปิดรูปนี้ไม่ได้ ลองถ่ายใหม่', images_unavailable: 'หน้านี้ส่งรูปให้ Claude ไม่ได้ พิมพ์บอกแทนได้', invalid_json: 'Claude ตอบไม่ครบ กดลองอีกครั้ง', session_expired: 'เข้าสู่ระบบ claude.ai ใหม่อีกครั้ง' };
   const oops = e => { if (!e || e.code !== 'cancelled') toast(ERR[e && e.code] || 'ติดต่อ Claude ไม่สำเร็จ ลองอีกครั้ง หรือจดเองได้'); };
@@ -135,23 +151,29 @@
       const before = await blobOf('before'), after = await blobOf('after'), imgs = [before, after].filter(Boolean);
       if (!imgs.length && !d.text.trim() && !d.items.length) { toast('ถ่ายรูป หรือพิมพ์บอกว่ากินอะไรก่อน'); return; }
       if (imgs.length && !((await sample.limits().catch(() => 0)) || {}).images) throw { code: 'images_unavailable' };
-      const known = after && d.items.length ? d.items.map(i => ({ id: i.id, name: i.name, g: n0(i.g) })) : null;
-      if (!known && d.items.length && !d.items.every(i => i.w === 'photo') && !(await sureDlg('แยกรายการใหม่จะแทนรายการที่มีอยู่ทั้งหมด', 'แยกใหม่'))) return;
+      if (compare()) {
+        if (!after) throw { code: 'image_rejected' };
+        let left = before && await sameImage(before, after) ? d.items.map(i => n0(i.g)) : null, note = '';
+        if (!left) {
+          const list = d.items.slice(), ans = await sample.json(C.promptLeft({ items: list, before, text: d.text }), { images: imgs, modelTier: 'complex', signal: ctl.signal, cache: false });
+          if (S.draft !== d) return;
+          if (list.length !== d.items.length || list.some((i, x) => i !== d.items[x])) { toast('รายการเปลี่ยนระหว่างที่ดู กดเทียบอีกครั้ง'); return; }
+          left = C.leftFromAI(ans, list); note = String((ans && ans.note) || '').slice(0, 600);
+          if (!left) throw { code: 'invalid_json' };
+        }
+        if (S.draft !== d) return;
+        d.items.forEach((i, x) => C.setLeft(i, left[x])); d.unread = false; d.note = note; touch();
+        const t = C.sum(d.items); toast(!t.g ? 'อาหารยังอยู่เหมือนเดิม นับเป็นไม่ได้กิน' : `กินไป ${F(t.g / t.served * 100)}% ของที่ถ่ายไว้`);
+        return;
+      }
+      if (d.items.length && !d.items.every(i => i.w === 'photo') && !(await sureDlg('แยกรายการใหม่จะแทนรายการที่มีอยู่ทั้งหมด', 'แยกใหม่'))) return;
       const names = new Set(), hints = C.pairs(S.meals).reverse().filter(p => !names.has(p.name) && names.add(p.name)).slice(0, 12);
-      const ans = await sample.json(C.prompt({ foods: foods(), before, after, text: d.text, hints, known, plate: S.set.plates.filter(p => n0(p.cm)).map(p => `${p.name} กว้าง ${p.cm} ซม.`).join(', ') }), { ...(imgs.length ? { images: imgs } : {}), modelTier: 'complex', signal: ctl.signal, cache: false });
+      const ans = await sample.json(C.prompt({ foods: foods(), before, after, text: d.text, hints, plate: S.set.plates.filter(p => n0(p.cm)).map(p => `${p.name} กว้าง ${p.cm} ซม.`).join(', ') }), { ...(imgs.length ? { images: imgs } : {}), modelTier: 'complex', signal: ctl.signal, cache: false });
       if (S.draft !== d) return;
       const r = C.fromAI(ans, foods());
       if (!r.items.length) { d.note = r.note; toast('Claude ไม่พบอาหารในรูป'); return; }
-      if (known) {
-        const pool = r.items.slice(); let hit = 0;
-        for (const i of d.items) {
-          const at = pool.findIndex(p => (i.id && p.id === i.id) || p.name === i.name); if (at < 0) continue;
-          const p = pool.splice(at, 1)[0]; hit++;
-          i.left = Math.min(n0(i.g), p.left); if (i.est) i.estLeft = p.left;
-          if (i.left && i.w === 'scale') { i.w = 'photo'; i.err = Math.min(.8, Math.max(.1, i.left * .3 / Math.max(1, C.eaten(i)))); }
-        }
-        if (hit < d.items.length) toast(`Claude ระบุได้ ${hit} จาก ${d.items.length} รายการ ที่เหลือกรอกเอง`);
-      } else d.items = r.items;
+      d.items = r.items; d.split = false; if (after) d.unread = false;
+      S.openMenu = '';
       S.openItem = -1;
       d.note = r.note; touch();
     } catch (e) { oops(e); } finally { if (busy === ctl) busy = null; if (S.tab === 'edit') render(); }
@@ -168,10 +190,10 @@
   }
 
   // ---------- เลือกอาหาร ----------
-  function openPick(at, swap) { S.pick = { at, swap, q: '', cat: '' }; dlg.innerHTML = `<div class="row sp"><h2>เลือกอาหาร</h2><button data-a="close">ปิด</button></div><input id="q" type="search" placeholder="ค้นหา เช่น ข้าวสวย อกไก่" style="margin-top:10px" autocomplete="off"><div class="chips" id="cats"></div><div id="hits"></div>`; hits(); dlg.showModal(); }
+  function openPick(at, swap, mid) { S.pick = { at, swap, mid, q: '', cat: '' }; dlg.innerHTML = `<div class="row sp"><h2>เลือกอาหาร</h2><button data-a="close">ปิด</button></div><input id="q" type="search" placeholder="ค้นหา เช่น ข้าวสวย อกไก่" style="margin-top:10px" autocomplete="off"><div class="chips" id="cats"></div><div id="hits"></div>`; hits(); dlg.showModal(); }
   function hits() {
     const p = S.pick, list = C.search(foods(), p.q, p.cat && p.cat !== '*' ? p.cat : '').slice(0, 80);
-    const words = p.q.toLowerCase().split(/\s+/).filter(Boolean), ds = p.swap == null && p.at === 'draft' && (!p.cat || p.cat === 'x') ? window.DISHES.filter(d => words.every(w => d[0].toLowerCase().includes(w))) : [];
+    const words = p.q.toLowerCase().split(/\s+/).filter(Boolean), ds = p.swap == null && !p.mid && p.at === 'draft' && (!p.cat || p.cat === 'x') ? window.DISHES.filter(d => words.every(w => d[0].toLowerCase().includes(w))) : [];
     const recent = !p.q && !p.cat ? [...new Map(S.meals.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).flatMap(m => m.items).filter(i => i.id && food(i.id)).map(i => [i.id, food(i.id)])).values()].slice(0, 6) : [];
     $('#cats').innerHTML = [['', 'ทั้งหมด'], ...Object.entries(CAT).map(([k, v]) => [k, v[0]])].map(([k, n]) => `<button data-a="cat" data-v="${k}" class="${p.cat === k ? 'on' : ''}">${n}</button>`).join('');
     const row = f => `<button class="food" data-a="use" data-v="${esc(f.id)}"><span>${esc(f.name)}</span><span class="num dim">${F(f.per.k)}</span></button>`;
@@ -182,8 +204,9 @@
   const listAt = () => S.pick.at === 'draft' ? S.draft.items : S.form.items;
   function use(f) {
     const p = S.pick, l = listAt();
-    if (p.swap != null) { const o = l[p.swap]; l[p.swap] = { ...itemOf(f, o.g, o.w), left: o.left, ...(o.est ? { est: o.est, estLeft: o.estLeft, err: o.err } : {}) }; }
-    else { l.push(itemOf(f, f.por && f.por[0] ? n0(f.por[0][1]) : 100)); S.openItem = l.length - 1; }
+    const tag = i => { if (p.at !== 'draft') return i; const o = p.mid && l.find(x => x.mid === p.mid); return { ...i, mid: o ? o.mid : uid('g'), menu: o ? o.menu : i.name }; };
+    if (p.swap != null) { const o = l[p.swap]; l[p.swap] = { ...itemOf(f, o.g, o.w), left: o.left, ...(o.mid ? { mid: o.mid, menu: o.menu === o.name ? f.name : o.menu } : {}), ...(o.est ? { est: o.est, estLeft: o.estLeft, err: o.err } : {}) }; }
+    else { const i = tag(itemOf(f, f.por && f.por[0] ? n0(f.por[0][1]) : 100)); l.push(i); S.openItem = l.length - 1; if (i.mid) S.openMenu = i.mid; }
     dlg.close(); touch(); render();
   }
   let answer = null;
@@ -227,13 +250,13 @@
     const doc = { name, cat: f.cat, per, por, over: f.over || '', src: usesAI ? 'ai' : f.mode === 'recipe' ? 'recipe' : f.mode === 'label' || f.wasLabel ? 'label' : 'mine', ...(f.mode === 'recipe' ? { items: f.items, cooked: n0(f.cooked) } : {}) };
     if (!await write('put', 'foods', f.id, doc)) return;
     const back = f.back; S.form = null; toast('บันทึกอาหารแล้ว');
-    if (back === 'edit' && S.draft) { if (f.insert) S.draft.items.push(itemOf({ ...doc, id: f.id }, por[0] ? por[0][1] : 100)); S.draft.dirty = true; go('edit'); } else go('foods');
+    if (back === 'edit' && S.draft) { if (f.insert) S.draft.items.push({ ...itemOf({ ...doc, id: f.id }, por[0] ? por[0][1] : 100), mid: uid('g'), menu: name }); S.draft.dirty = true; go('edit'); } else go('foods');
   }
 
   // ---------- สรุป ----------
   function sumTab() {
     const n = S.range, days = Array.from({ length: n }, (_, i) => C.shift(C.day(), i - n + 1)), g = S.set.goal, G = n0(g.k);
-    const per = days.map(d => C.sum(ofDay(d).flatMap(m => m.items))), logged = per.filter(t => t.k).length, items = days.flatMap(d => ofDay(d).flatMap(m => m.items)), t = C.sum(items);
+    const per = days.map(d => C.sum(eatenOf(ofDay(d)))), logged = per.filter(t => t.k).length, items = days.flatMap(d => eatenOf(ofDay(d))), t = C.sum(items);
     const max = Math.max(G * 1.15, ...per.map(x => x.k), 1), acc = C.accuracy(S.meals), over = per.filter(x => G && x.k > G * 1.05).length;
     return `<div class="wrap one"><div class="seg">${[7, 30].map(x => `<button data-a="range" data-v="${x}" class="${n === x ? 'on' : ''}">${x} วัน</button>`).join('')}</div><div><h1>${logged ? `เฉลี่ยวันละ ${F(t.k / logged)} kcal` : 'ยังไม่มีข้อมูลช่วงนี้'}</h1>
       <p class="dim">คิดเฉพาะ ${logged} วันที่จด${over ? ` เกินเป้า ${over} วัน` : ''}</p></div>
@@ -273,16 +296,18 @@
     const on = { edit: 'today', form: 'foods' }[S.tab] || S.tab;
     document.querySelectorAll('#nav button').forEach(b => b.dataset.v === on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   }
-  function go(t) { S.tab = t; S.openItem = -1; render(); scrollTo(0, 0); }
+  function go(t) { S.tab = t; S.openItem = -1; S.openMenu = ''; render(); scrollTo(0, 0); }
   function touch() { if (S.draft && S.tab === 'edit') { S.draft.dirty = true; try { localStorage.setItem('calorie-draft', JSON.stringify(S.draft)); } catch (e) { /* ไม่มีที่เก็บก็ทำงานต่อได้ */ } } }
   const undraft = () => { S.draft = null; clearBlobs(); try { localStorage.removeItem('calorie-draft'); } catch (e) { /* - */ } };
   const at = path => path.split('.').reduce((o, k) => o[k], S);
   async function saveMeal() {
     const d = S.draft; if (!d.items.length && !blobs.before && !d.before) return toast('เพิ่มอาหารหรือถ่ายรูปก่อน');
     if (!d.date || d.date > C.day()) return toast('ตรวจวันที่อีกครั้ง');
-    const empty = d.items.find(i => !n0(i.g)); if (empty) { S.openItem = d.items.indexOf(empty); render(); return toast(`ยังไม่ได้ใส่น้ำหนัก${empty.name}`); }
+    const empty = d.items.find(i => !n0(i.g)); if (empty) { S.openItem = d.items.indexOf(empty); S.openMenu = C.menus(d.items).find(m => m.items.includes(empty)).key; render(); return toast(`ยังไม่ได้ใส่น้ำหนัก${empty.name}`); }
     if (!S.ready) return toast('ยังโหลดข้อมูลเดิมไม่เสร็จ รอสักครู่');
     if (busy) return toast('รอ Claude ให้เสร็จ หรือกดหยุดก่อน');
+    if (d.unread && !(await sureDlg('ยังไม่ได้เทียบว่าเหลือเท่าไร', 'บันทึกตามที่กรอกไว้'))) return;
+    if (S.draft !== d || busy) return;
     busy = 'save'; render(); let lost = false; const old = [];
     try {
       for (const k of ['before', 'after']) if (blobs[k]) {
@@ -297,6 +322,7 @@
     } finally { if (busy === 'save') { busy = null; render(); } }
   }
   function ensure(d) { if (d < S.from) { S.from = C.shift(d, -60); store.since(S.from); } }
+  const menuOf = k => C.menus(S.draft.items).find(m => m.key === k);
   const strip = m => { const { id, ...x } = m; return x; };
   const ACT = {
     tab: v => { if (v === 'set') { S.sf = null; S.det = ''; } go(v); }, day: v => { S.date = C.shift(S.date, +v); ensure(S.date); render(); }, goday: v => { S.date = v; go('today'); },
@@ -315,14 +341,20 @@
       render(); if (clear) { $(`#${v.replace('.items.', '-')}-g`).focus(); toast(`ใส่น้ำหนัก${i.name}ที่อ่านจากตาชั่ง`); } },
     por: (v, g) => { const i = at(v); i.g = +(n0(i.g) + g).toFixed(1); if (i.w === 'photo') i.w = 'guess'; touch(); render(); },
     tare: (v, g) => { const i = at(v); if (n0(i.g) <= g) return toast('น้ำหนักน้อยกว่าภาชนะ ใส่น้ำหนักรวมที่อ่านจากตาชั่งก่อน'); i.g = +(n0(i.g) - g).toFixed(1); i.w = 'scale'; touch(); render(); },
-    ate: (v, g) => { const i = at(v); i.left = +(n0(i.g) * g).toFixed(1); if (i.w === 'scale') i.w = 'guess'; touch(); render(); },
     close: () => dlg.close(), yes: () => { const a = answer; answer = null; dlg.close(); a && a(true); }, cat: v => { S.pick.cat = v; hits(); }, use: v => use(food(v)),
-    dish: v => { const d = window.DISHES[v]; S.draft.items.push(...Object.entries(d[1]).map(([i, g]) => itemOf(food(i), g))); if (!S.draft.text) S.draft.text = d[0]; dlg.close(); touch(); render(); },
+    dish: v => { const d = window.DISHES[v]; const mid = uid('g'); S.draft.items.push(...Object.entries(d[1]).map(([i, g]) => ({ ...itemOf(food(i), g), mid, menu: d[0] }))); dlg.close(); touch(); render(); },
     newfood: () => { const p = S.pick, q = p.q; dlg.close(); if (p.at === 'draft') { openForm({ name: q, insert: true }, 'edit'); } else toast('บันทึกสูตรนี้ก่อน แล้วสร้างวัตถุดิบใหม่จากหน้าอาหารของฉัน'); },
     mk: v => openForm({ mode: v }), mode: v => { S.form.mode = v; render(); }, editfood: v => editFood(food(v)), unform: () => { const b = S.form.back; S.form = null; go(b); }, label: () => choose('label'), savefood: saveFood,
     delfood: async () => { const f = S.foods.find(x => x.id === S.form.id); if (!f || !await write('del', 'foods', f.id)) return; S.form = null; go('foods'); toast('ลบแล้ว มื้อเก่าไม่เปลี่ยน', 'เรียกคืน', () => write('put', 'foods', f.id, strip(f))); },
-    torecipe: () => { const d = S.draft; openForm({ mode: 'recipe', name: d.text.split('\n')[0].slice(0, 60), items: d.items.map(({ est, estLeft, why, ...i }) => ({ ...i, left: 0 })) }, 'edit'); },
-    csv: async () => { try { await saver.save({ filename: `calories-${C.day()}.csv`, data: C.csv(S.meals) }); } catch (e) { toast('ไม่ได้บันทึกไฟล์'); } },
+    torecipe: v => { const m = menuOf(v); openForm({ mode: 'recipe', name: m.name, items: m.items.map(({ est, estLeft, why, mid, menu, ...i }) => ({ ...i, left: 0 })) }, 'edit'); },
+    menu: v => { S.openMenu = S.openMenu === v ? '' : v; S.openItem = -1; render(); },
+    frac: (v, g) => { menuOf(v).items.forEach(i => C.setLeft(i, n0(i.g) * g)); S.draft.unread = false; touch(); render(); },
+    // เมนูเก่าไม่มีรหัสกลุ่ม ตั้งให้ก่อนเติมส่วนผสม
+    part: v => { const m = menuOf(v), mid = m.items[0].mid || uid('g'); m.items.forEach(i => { i.mid = mid; i.menu = m.name; }); S.openMenu = mid; openPick('draft', null, mid); },
+    rmmenu: v => { const m = menuOf(v), was = S.draft.items; S.draft.items = was.filter(i => !m.items.includes(i)); S.openMenu = ''; touch(); render(); toast('ลบเมนูแล้ว', 'เรียกคืน', () => { if (S.draft) { S.draft.items = was; touch(); render(); } }); },
+    ateall: async v => { const m = S.meals.find(x => x.id === v); if (m && await write('put', 'meals', v, { ...strip(m), done: true })) toast('นับแล้ว', 'เลิกนับ', () => write('put', 'meals', v, { ...strip(m), done: false })); },
+    afterpic: v => { ACT.open(v); if (S.draft && S.draft.id === v) choose('after'); },
+    csv: async () => { try { await saver.save({ filename: `calories-${C.day()}.csv`, data: C.csv(S.meals.filter(m => !C.pending(m))) }); } catch (e) { toast('ไม่ได้บันทึกไฟล์'); } },
     calc: () => { S.det = 'me'; const t = C.target(S.sf.me); if (!t) return toast('กรอกอายุ ส่วนสูง และน้ำหนักก่อน'); S.sf.goal.k = t.k; const kg = n0(S.sf.me.kg); S.sf.goal.p = Math.round(kg * 1.2); S.sf.goal.f = Math.round(t.k * .28 / 9); S.sf.goal.c = Math.max(0, Math.round((t.k - S.sf.goal.p * 4 - S.sf.goal.f * 9) / 4)); render(); toast(`ใช้พลังงานราว ${F(t.tdee)} kcal ต่อวัน ตั้งเป้า ${F(t.k)} แล้ว กดบันทึกเพื่อใช้`); },
     addplate: () => { S.det = 'plates'; S.sf.plates.push({ name: '', g: '', cm: '' }); render(); }, addtrack: () => { S.det = 'track'; S.sf.track.push({ id: uid('t'), name: '', unit: '' }); render(); }, rmset: (v, g) => { S.det = v; S.sf[v].splice(g, 1); render(); },
     saveset: async () => { const s = S.sf, slots = s.slots.split(',').map(x => x.trim()).filter(Boolean); if (await saveSet({ goal: Object.fromEntries(C.MAC.map(m => [m, n0(s.goal[m])])), slots: slots.length ? slots : DEF.slots, plates: s.plates.filter(p => p.name.trim()), track: s.track.filter(p => p.name.trim()), me: s.me })) toast('บันทึกการตั้งค่าแล้ว'); },
@@ -335,6 +367,7 @@
     if (!k) return;
     const p = k.split('.'), last = p.pop(), o = at(p.join('.')); o[last] = el.value;
     if ((last === 'g' || last === 'left') && p.includes('items') && o.w === 'photo') { o.w = 'guess'; }
+    if (last === 'left' && S.draft) S.draft.unread = false;
     touch(); outs();
   });
   document.addEventListener('change', async e => { if (e.target.dataset.scale) return ACT.scale(e.target.dataset.scale); const id = e.target.dataset.track; if (id) { const v = { ...(S.days[S.date] || {}) }; v[id] = e.target.value.trim(); if (await write('put', 'days', S.date, v)) toast('บันทึกแล้ว'); } });
